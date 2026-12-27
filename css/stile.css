@@ -1,0 +1,186 @@
+/* Il legno sta sempre sul tappetino da taglio verde (.tappeto). Tutto il resto è neutro.
+   light-dark(chiaro, scuro) segue color-scheme: quello del sistema, o quello scelto col pulsante. */
+:root {
+  color-scheme: light dark;
+  --carta: light-dark(#ffffff, #1c2220); --banco: light-dark(#eef1ef, #131816); --riga: light-dark(#d0d7d3, #35403b);
+  --testo: light-dark(#1b2421, #e6ece9); --tenue: light-dark(#54625c, #a3b1ab);
+  --accento: light-dark(#1d5c4f, #8fd3bf); --errore: light-dark(#b3261e, #ff9d94); --giunzione: #d6246e;
+  --bordo-campo: light-dark(#7f8d87, #6d7d76); --passaggio: light-dark(#e2ece8, #28332f);
+  --pieno: light-dark(#1d5c4f, #2b7566);
+  --giallo: #f2c53d; --giallo-passaggio: #ffd95e; --su-giallo: #1d2416; /* solo per scaricare */
+  --spento: light-dark(#e6eae8, #232a27); --testo-spento: light-dark(#6b7872, #85938d);
+  --tappeto: light-dark(#1f5247, #16372f); --sul-tappeto: #e3f0eb; --maglia: rgb(255 255 255 / .05);
+  --taglio: light-dark(#ff0000, #ff7a70); --incisione: light-dark(#0000ff, #8fb4ff); --decoro: light-dark(#008000, #7fd08a);
+  --tecnico: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif; /* il carattere dei disegni tecnici */
+}
+:root[data-tema=chiaro] { color-scheme: light; }
+:root[data-tema=scuro] { color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 15px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--testo); background: var(--banco); }
+h1, h2, legend, summary, b, strong, .segmenti, .valore { font-family: var(--tecnico); }
+h1 { font-size: 16px; margin: 0; }
+h2 { font-size: 18px; margin: 0 0 12px; }
+p { margin: 0; }
+small, .voce { font-size: 13px; color: var(--tenue); }
+
+/* ---- Le tre zone: comandi, scatola, risultato. Scorre la pagina, le prime due restano ferme ---- */
+main { display: grid; grid-template-columns: 340px minmax(0, 1fr) minmax(0, 1.05fr); align-items: start; }
+.comandi { position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin; background: var(--carta); border-right: 1px solid var(--riga); }
+.testata { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--riga); }
+form { padding: 16px 20px; }
+.scena { position: sticky; top: 0; z-index: 1; height: 100vh; display: flex; flex-direction: column; padding: 16px 20px; color: var(--sul-tappeto); }
+.risultato { padding: 0 20px 40px; min-width: 0; min-height: 100vh; }
+.tappeto {
+  background-color: var(--tappeto);
+  background-image: linear-gradient(var(--maglia) 1px, #0000 1px), linear-gradient(90deg, var(--maglia) 1px, #0000 1px), linear-gradient(var(--maglia) 1px, #0000 1px), linear-gradient(90deg, var(--maglia) 1px, #0000 1px);
+  background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+}
+
+/* ---- Comandi ---- */
+fieldset { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; }
+legend { font-size: 16px; font-weight: 600; padding: 0; margin-bottom: 8px; }
+form h2 { font-size: 13px; font-weight: 400; color: var(--tenue); margin: 22px 0 6px; }
+.campo { display: grid; grid-template-columns: 1fr 104px; align-items: center; gap: 2px 12px; margin-bottom: 10px; }
+.campo small { grid-column: 1 / -1; }
+.campo .messaggio { color: var(--errore); }
+.campo .messaggio:empty { display: none; }
+.terna { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.terna .campo { grid-template-columns: 1fr; align-content: start; gap: 4px; }
+.valore { display: flex; align-items: center; border: 1px solid var(--bordo-campo); border-radius: 3px; background: var(--carta); }
+.valore span { padding-right: 8px; color: var(--tenue); font-size: 13px; }
+.valore input { width: 100%; min-width: 0; min-height: 40px; border: 0; background: none; padding: 0 5px 0 8px; font: inherit; font-size: 17px; color: inherit; text-align: right; font-variant-numeric: tabular-nums; outline: none; }
+.campo.sbagliato .valore { border-color: var(--errore); }
+.scelte { margin-bottom: 8px; }
+.scelte label, .spunta { display: flex; gap: 8px; align-items: center; min-height: 32px; }
+input[type=radio], input[type=checkbox] { accent-color: var(--accento); width: 18px; height: 18px; margin: 0; flex: none; }
+details { border-top: 1px solid var(--riga); }
+details:last-of-type { border-bottom: 1px solid var(--riga); margin-bottom: 8px; }
+details[open] { padding-bottom: 14px; }
+summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 600; }
+summary::before { content: ""; flex: none; width: 7px; height: 7px; margin-right: 2px; border: solid var(--accento); border-width: 0 2px 2px 0; rotate: -45deg; }
+[open] > summary::before { rotate: 45deg; }
+summary small { flex: 1; min-width: 0; text-align: right; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[open] > summary small { visibility: hidden; }
+
+/* Scelte affiancate: il radio vero copre tutta l'etichetta, trasparente. */
+.segmenti { display: flex; border: 1px solid var(--bordo-campo); border-radius: 3px; background: var(--carta); margin-bottom: 12px; }
+.segmenti label { position: relative; flex: 1; display: grid; place-content: center; min-height: 40px; padding: 0 10px; text-align: center; }
+.segmenti label + label { border-left: 1px solid var(--riga); }
+.segmenti input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.segmenti label:hover { background: var(--passaggio); }
+.segmenti label:has(:checked) { background: var(--pieno); color: #fff; }
+.figure label { place-content: start stretch; padding: 10px 4px; }
+.figure svg { height: 32px; margin: 0 auto 6px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.figure .pieno { fill: currentColor; }
+.figure small { line-height: 1.25; }
+.figure label:has(:checked) small { color: inherit; }
+
+button { font: inherit; font-weight: 600; min-height: 40px; padding: 8px 14px; border-radius: 3px; border: 1px solid var(--accento); background: var(--carta); color: var(--accento); cursor: pointer; }
+button:hover:not(:disabled) { background: var(--passaggio); }
+button.primario:not(:disabled) { border-color: var(--su-giallo); background: var(--giallo); color: var(--su-giallo); }
+button.primario:hover:not(:disabled) { background: var(--giallo-passaggio); }
+button:disabled { border-color: var(--riga); background: var(--spento); color: var(--testo-spento); cursor: not-allowed; }
+button.testo { flex: none; border-color: transparent; padding-inline: 0; font-size: 14px; font-weight: 400; text-decoration: underline; background: none; }
+:focus-visible, .valore:focus-within, .segmenti label:has(:focus-visible) { outline: 2px solid var(--accento); outline-offset: 2px; z-index: 1; }
+
+/* ---- Scatola ---- */
+.totali { padding-right: 52px; }
+.totali strong { font-size: 24px; line-height: 1.2; }
+#scatola { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#scatola[inert] { opacity: .3; }
+#scatola[inert] > :not(#vista) { visibility: hidden; }
+#vista { flex: 1; display: block; width: 100%; height: 0; min-height: 0; cursor: grab; touch-action: none; }
+#vista:active, #dec-area:active { cursor: grabbing; }
+#vista-comandi { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 13px; }
+.scena button { color: inherit; border-color: currentColor; background: none; }
+.scena button.testo { border-color: transparent; }
+.scena button:hover { background: rgb(255 255 255 / .14); }
+.scena :focus-visible { outline-color: #fff; }
+.zoom { position: absolute; top: 16px; right: 20px; display: grid; gap: 8px; }
+.zoom button { width: 40px; padding: 0; font-size: 20px; line-height: 1; }
+.legenda { font-size: 13px; }
+.legenda i { display: inline-block; width: 26px; height: 11px; border: solid #ecd6b0; border-width: 4px 0; background: var(--giunzione); vertical-align: middle; margin-right: 8px; }
+.nota { background: var(--carta); color: var(--testo); border: 1px solid var(--riga); border-left-width: 4px; border-radius: 3px; padding: 10px 14px; margin-bottom: 12px; }
+.nota.errore { border-color: var(--errore); color: var(--errore); }
+#errore { position: absolute; inset: auto 20px 16px; margin: 0; }
+
+/* ---- Risultato: si vede una scheda alla volta ---- */
+.risultato:has([value=decora]:checked) #anteprime > section:not(.decorazioni),
+.risultato:has([value=fogli]:checked) #anteprime > section:not(.fogli),
+.risultato:has([value=distinta]:checked) #anteprime > section:not(.distinta),
+.risultato:has([value=montaggio]:checked) #anteprime > section:not(.montaggio) { display: none; }
+.barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.barra > * { margin: 0; }
+#schede { position: sticky; top: 0; z-index: 1; padding: 12px 0; background: var(--banco); }
+#fogli { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 24px 16px; align-items: end; }
+figure { margin: 0; }
+/* I fogli fuori schermo si disegnano solo quando ci si avvicina. */
+figure svg { content-visibility: auto; display: block; width: 100%; height: auto; background: var(--carta); border: 1px solid var(--riga); }
+/* Colori solo a schermo: i file scaricati restano rosso e blu puri. */
+figure [stroke="#ff0000"] { stroke: var(--taglio); stroke-width: 1.2; }
+figure [stroke="#0000ff"] { stroke: var(--incisione); }
+figure [fill="#008000"] { fill: var(--decoro); }
+figcaption { display: grid; gap: 6px; padding-top: 8px; font-size: 14px; color: var(--tenue); }
+.scorri { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 6px; border-bottom: 1px solid var(--riga); text-align: left; }
+th { color: var(--tenue); font-size: 13px; font-weight: 600; vertical-align: bottom; }
+:is(th, td).numero { width: 1%; text-align: right; }
+.montaggio :is(ul, ol) { list-style: none; margin: 0 0 16px; padding: 0; }
+.montaggio ul { padding: 10px 14px; background: var(--carta); border: 1px solid var(--riga); border-left-width: 4px; border-radius: 3px; }
+.montaggio li + li { margin-top: 8px; }
+.montaggio ol li { counter-increment: passo; display: grid; grid-template-columns: 32px 1fr; gap: 14px; align-items: center; padding: 12px 0; margin: 0; border-bottom: 1px solid var(--riga); font-size: 16px; }
+.montaggio ol li::before { content: counter(passo); align-self: start; font: 600 17px/32px var(--tecnico); text-align: center; border-radius: 50%; background: var(--pieno); color: #fff; }
+
+/* ---- Editor di testi e texture ---- */
+.riga { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 12px; }
+.riga label:not(.spunta), .largo { display: grid; gap: 4px; font-size: 13px; color: var(--tenue); }
+.largo { margin-bottom: 12px; }
+.riga input[type=text] { width: 110px; }
+.decorazioni :is(select, input[type=text], textarea) { font: inherit; font-size: 15px; color: var(--testo); background: var(--carta); border: 1px solid var(--bordo-campo); border-radius: 3px; padding: 7px 8px; min-height: 40px; max-width: 100%; }
+.decorazioni textarea { width: 100%; resize: vertical; }
+.decorazioni input[type=range] { height: 40px; margin: 0; accent-color: var(--accento); }
+.decorazioni [aria-invalid=true] { border-color: var(--errore); }
+#dec-avviso { align-items: center; }
+#dec-avviso .nota { flex: 1; margin: 0; }
+.tavolo { border-radius: 3px; margin-bottom: 12px; display: flex; justify-content: center; }
+#dec-area { display: block; cursor: grab; touch-action: none; }
+#dec-elenco button[aria-pressed=true] { background: var(--pieno); border-color: var(--pieno); color: #fff; }
+
+/* Mezza finestra: comandi a sinistra, scatola sopra il risultato. */
+@media (max-width: 1099px) {
+  main { grid-template-columns: 340px minmax(0, 1fr); }
+  .comandi { grid-row: 1 / 3; }
+  .scena { position: relative; height: 50vh; min-height: 340px; }
+}
+/* Se lo schermo è alto, anche qui la scatola resta in vista. */
+@media (min-width: 821px) and (max-width: 1099px) and (min-height: 800px) {
+  .scena { position: sticky; height: 42vh; min-height: 0; }
+  #schede { top: 42vh; }
+  html { scroll-padding-top: calc(42vh + 80px); }
+}
+/* Telefono: la scatola viene prima delle misure e resta in alto mentre si scorre. */
+@media (max-width: 820px) {
+  main { display: flex; flex-direction: column; align-items: stretch; }
+  .comandi { display: contents; }
+  .testata { background: var(--carta); padding: 6px 16px; }
+  .scena { height: 325px; min-height: 0; padding: 10px 16px 4px; }
+  .totali strong { font-size: 19px; }
+  .totali p + p { font-size: 13px; }
+  form { order: 1; background: var(--carta); padding: 16px; }
+  .risultato { order: 2; padding: 0 16px 32px; }
+  #schede { position: static; }
+  #schede > * { width: 100%; }
+}
+@media (max-width: 820px) and (min-height: 600px) {
+  .scena { position: sticky; }
+  html { scroll-padding-top: 335px; } /* il campo in uso non finisce sotto la scatola */
+}
+/* Su carta va solo la scheda aperta. */
+@media print {
+  :root { color-scheme: light !important; }
+  body { background: none; }
+  main { display: block; }
+  .comandi, .scena, #schede, .risultato button { display: none; }
+}

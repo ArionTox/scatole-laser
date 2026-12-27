@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scatole per Falcon A1 Pro</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="css/stile.css">
+<script src="js/tema.js"></script>
+</head>
+<body>
+<main>
+  <div class="comandi">
+    <header class="testata">
+      <h1>Scatole per Falcon A1 Pro</h1>
+      <button type="button" class="testo" id="tema">Tema scuro</button>
+    </header>
+    <form id="modulo">
+      <fieldset>
+        <legend>Misure</legend>
+        <div class="segmenti" role="radiogroup" aria-label="Misure">
+          <label><input type="radio" name="misure" value="esterne"> Esterne</label>
+          <label><input type="radio" name="misure" value="interne"> Interne</label>
+        </div>
+        <div class="terna">
+          <div data-campo="lunghezza">Lunghezza</div>
+          <div data-campo="larghezza">Larghezza</div>
+          <div data-campo="altezza">Altezza</div>
+        </div>
+        <div data-campo="spessore" data-aiuto="Misuralo con il calibro. Spesso non è quello dichiarato.">Spessore del legno</div>
+        <div data-campo="rialzo" data-aiuto="Spazio vuoto sotto il fondo. 0 = a filo, ma non con gli spigoli a croce.">Distanza del fondo dal basso</div>
+      </fieldset>
+
+      <fieldset>
+        <legend id="voce-spigoli">Spigoli</legend>
+        <div class="segmenti figure" role="radiogroup" aria-labelledby="voce-spigoli">
+          <label><input type="radio" name="spigoli" value="denti"><svg viewBox="0 0 48 32" aria-hidden="true"><path class="pieno" d="M4 4h24v8h-8v8h8v8H4z"/><path d="M44 4H28v8h-8v8h8v8h16z"/></svg><b>A denti</b> <small>a filo</small></label>
+          <label><input type="radio" name="spigoli" value="fessure"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M4 4h40v24H4z"/><path class="pieno" d="M30 7h5v5h-5zM30 14h5v5h-5zM30 21h5v5h-5z"/></svg><b>A fessure</b> <small>come il fondo rialzato</small></label>
+          <label><input type="radio" name="spigoli" value="croce"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M4 17h40v6H4z"/><path class="pieno" d="M29 3h6v26h-6z"/></svg><b>A croce</b> <small>senza colla</small></label>
+        </div>
+        <div data-campo="sporgenza" data-aiuto="Quanto le pareti escono oltre gli angoli.">Sporgenza</div>
+      </fieldset>
+
+      <details>
+        <summary>Rinforzi in 3D <small></small></summary>
+        <p class="voce" id="voce-angolari">Angolari da stampare</p>
+        <div class="scelte" role="radiogroup" aria-labelledby="voce-angolari">
+          <label><input type="radio" name="angolari" value="nessuno"> Nessun angolare</label>
+          <label><input type="radio" name="angolari" value="basso"> In basso, tra pareti e fondo</label>
+          <label><input type="radio" name="angolari" value="alto"> In alto, tra le pareti</label>
+          <label><input type="radio" name="angolari" value="entrambi"> In basso e in alto</label>
+        </div>
+        <label class="spunta"><input type="checkbox" name="piastrine"> Piastrine, dove si dividono le pareti</label>
+        <div data-campo="legno" data-aiuto="Dal foro della vite al bordo o all'incastro più vicino. Se lo aumenti, i pezzi da stampare diventano più grandi.">Legno intorno ai fori</div>
+        <button type="button" id="stl" hidden>Scarica i pezzi da stampare (STL)</button>
+      </details>
+
+      <h2>Si cambiano di rado</h2>
+      <details>
+        <summary>Taglio e provino <small></small></summary>
+        <div data-campo="kerf" data-aiuto="Se l'incastro è lento aumentala. Se è duro riducila.">Larghezza del taglio</div>
+        <button type="button" id="provino">Scarica il provino</button>
+      </details>
+      <details>
+        <summary>Denti e giunzioni <small></small></summary>
+        <p class="voce" id="voce-giunzione">Pannelli divisi</p>
+        <div class="scelte" role="radiogroup" aria-labelledby="voce-giunzione">
+          <label><input type="radio" name="giunzione" value="pettine"> Pettine, da incollare</label>
+          <label><input type="radio" name="giunzione" value="rondine"> Coda di rondine, senza colla</label>
+        </div>
+        <div data-campo="dente">Larghezza dei denti</div>
+        <div data-campo="profondita">Profondità della giunzione</div>
+      </details>
+      <details>
+        <summary>Fogli e macchina <small></small></summary>
+        <div class="scelte" role="radiogroup" aria-label="Grandezza dei fogli">
+          <label><input type="radio" name="foglio" value="misura"> Su misura dei pezzi, più il bordo</label>
+          <label><input type="radio" name="foglio" value="macchina"> Tutta l'area della macchina</label>
+        </div>
+        <div data-campo="margine">Bordo attorno ai pezzi</div>
+        <div data-campo="distanza">Distanza tra i pezzi</div>
+        <div data-campo="areaX">Area, lato orizzontale</div>
+        <div data-campo="areaY">Area, lato verticale</div>
+      </details>
+      <details>
+        <summary>Incisioni <small></small></summary>
+        <p class="voce" id="voce-riempimento">Riempimento di testi e texture</p>
+        <div class="scelte" role="radiogroup" aria-labelledby="voce-riempimento">
+          <label><input type="radio" name="riempimento" value="righe"> Già pronto nel file</label>
+          <label><input type="radio" name="riempimento" value="contorni"> Lo imposto in Falcon Design Space</label>
+        </div>
+        <div data-campo="passo" data-aiuto="Con righe più vicine l'incisione è più scura e più lenta.">Distanza tra le righe</div>
+        <label class="spunta"><input type="checkbox" name="numeri"> Incidi i nomi sui pezzi (lato interno)</label>
+      </details>
+      <button type="button" class="testo" id="ripristina">Ripristina i valori iniziali</button>
+    </form>
+  </div>
+
+  <section class="scena tappeto" aria-label="Anteprima">
+    <div class="totali" aria-live="polite"><p><strong id="totali"></strong></p><p id="ingombro"></p></div>
+    <div id="scatola">
+      <canvas id="vista" tabindex="0" role="img" aria-label="Anteprima 3D della scatola: ruotala trascinando o con le frecce"></canvas>
+      <p id="senza-3d" class="nota" hidden>Questo browser non mostra l'anteprima 3D. Tutto il resto funziona.</p>
+      <p class="legenda" id="legenda"><i></i><span id="nome-giunzione"></span></p>
+      <div id="vista-comandi">
+        <p>Trascina per ruotare. Clicca una faccia per decorarla. La faccia scelta è azzurra.</p>
+        <button type="button" class="testo" id="vista-iniziale">Vista iniziale</button>
+        <div class="zoom"><button type="button" id="vista-piu" aria-label="Ingrandisci">+</button><button type="button" id="vista-meno" aria-label="Rimpicciolisci">−</button></div>
+      </div>
+    </div>
+    <p class="nota errore" id="errore" role="alert" hidden></p>
+  </section>
+
+  <section class="risultato" aria-label="Risultato">
+    <div class="barra" id="schede">
+      <div class="segmenti" role="radiogroup" aria-label="Cosa vedere">
+        <label><input type="radio" name="scheda" value="decora"> Decora</label>
+        <label><input type="radio" name="scheda" value="fogli" checked> Fogli</label>
+        <label><input type="radio" name="scheda" value="distinta"> Distinta</label>
+        <label><input type="radio" name="scheda" value="montaggio"> Montaggio</label>
+      </div>
+      <button type="button" class="primario" id="tutto">Scarica tutti i fogli</button>
+    </div>
+    <p class="nota" id="avviso" hidden></p>
+    <div id="anteprime">
+      <p class="nota errore" id="dec-fuori" role="status" hidden></p>
+      <section class="decorazioni" aria-labelledby="dec-titolo">
+        <h2 id="dec-titolo">Testi e texture</h2>
+        <div class="riga">
+          <label>Superficie <select id="dec-pannello"></select></label>
+          <label>Lato <select id="dec-lato"><option value="fuori">Esterno</option><option value="dentro">Interno</option></select></label>
+          <button type="button" id="dec-nuovo-testo">Aggiungi testo</button>
+          <button type="button" id="dec-nuova-texture">Carica texture</button>
+          <input type="file" id="dec-file-texture" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="File della texture" hidden>
+          <input type="file" id="dec-file-font" accept=".ttf,.otf,.woff,.woff2" aria-label="File del font" hidden>
+        </div>
+        <div class="riga" id="dec-avviso" hidden><p class="nota" id="dec-messaggio" role="status"></p><button type="button" id="dec-annulla" hidden>Annulla</button></div>
+        <div class="tavolo tappeto"><canvas id="dec-area" tabindex="0" role="img" aria-label="Superficie da decorare: trascina gli elementi o spostali con le frecce"></canvas></div>
+        <p class="voce" id="dec-vuoto">Nessun testo o texture su questa superficie.</p>
+        <div class="riga" id="dec-elenco"></div>
+        <button type="button" class="testo" id="dec-svuota" hidden>Elimina tutti i testi, le texture e i font</button>
+        <p class="voce">Restano salvati solo in questo browser. Non vengono inviati a nessuno.</p>
+        <div id="dec-voce" hidden>
+          <div id="dec-solo-testo">
+            <label class="largo">Testo <textarea id="dec-testo" rows="2" maxlength="500"></textarea></label>
+            <div class="riga">
+              <label>Font <select id="dec-font"></select></label>
+              <button type="button" id="dec-carica-font">Carica font</button>
+              <label>Altezza lettere (mm) <input type="text" inputmode="decimal" id="dec-altezza"></label>
+            </div>
+          </div>
+          <div id="dec-solo-texture">
+            <div class="riga">
+              <label>Larghezza (mm) <input type="text" inputmode="decimal" id="dec-larghezza"></label>
+              <label>Stile <select id="dec-modo"><option value="netto">Bianco e nero</option><option value="puntini">Sfumature a puntini</option></select></label>
+              <label>Quantità di scuro <input type="range" id="dec-soglia" min="1" max="255"></label>
+            </div>
+            <div class="riga">
+              <label class="spunta"><input type="checkbox" id="dec-ripeti"> Ripeti su tutta la superficie</label>
+              <label class="spunta"><input type="checkbox" id="dec-inverti"> Inverti chiaro e scuro</label>
+            </div>
+          </div>
+          <div class="riga">
+            <label>Orizzontale dal centro (mm) <input type="text" inputmode="decimal" id="dec-x"></label>
+            <label>Verticale dal centro (mm) <input type="text" inputmode="decimal" id="dec-y"></label>
+            <label>Rotazione (gradi) <input type="text" inputmode="decimal" id="dec-angolo"></label>
+          </div>
+          <div class="riga">
+            <button type="button" id="dec-copia">Copia sulle altre pareti</button>
+            <button type="button" id="dec-togli">Elimina</button>
+          </div>
+        </div>
+        <p class="voce"><span id="dec-uso"></span> Sui pezzi decorati il nome non viene inciso: lo trovi sotto il foglio. Quelli decorati all'esterno si tagliano con la faccia esterna in alto.</p>
+      </section>
+      <section class="fogli" aria-labelledby="fogli-titolo">
+        <h2 id="fogli-titolo">Fogli di taglio</h2>
+        <div id="fogli"></div>
+      </section>
+      <section class="distinta" aria-labelledby="distinta-titolo">
+        <div class="barra"><h2 id="distinta-titolo">Distinta pezzi</h2><button type="button" id="csv">Scarica la distinta</button></div>
+        <p class="voce"><span id="distinta-nota"></span> Se un foglio ha più pezzi, prepara una sola tavola grande quanto il foglio.</p>
+        <div class="scorri"><table id="distinta"></table></div>
+      </section>
+      <section class="montaggio" aria-labelledby="montaggio-titolo">
+        <h2 id="montaggio-titolo">Montaggio</h2>
+        <ol id="colla"></ol>
+        <ul id="da-sapere"></ul>
+      </section>
+    </div>
+  </section>
+</main>
+<script src="js/geometria.js"></script>
+<script src="js/angolari.js"></script>
+<script src="js/fogli.js"></script>
+<script src="js/distinta.js"></script>
+<script src="js/incisioni.js"></script>
+<script src="js/decorazioni.js"></script>
+<script src="js/anteprima.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
