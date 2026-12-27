@@ -40,8 +40,8 @@
   }
 
   // Dove passano le viti: l'asse, e il punto in cui entrano nella faccia che tocca il legno.
-  S.vitiAngolare = ({ tipo, c, cz, lato, largo }) => (largo
-    ? [-c, c].map((k) => ({ asse: 2, punto: [lato / 2 + k, largo / 2, 0] }))
+  S.vitiAngolare = ({ tipo, c, cz, lato, largo, quota = largo / 2 }) => (largo
+    ? [-c, c].map((k) => ({ asse: 2, punto: [lato / 2 + k, quota, 0] }))
     : [{ asse: 0, punto: [0, c, cz] }, { asse: 1, punto: [c, 0, cz] }, ...(tipo === 'basso' ? [{ asse: 2, punto: [c, c, 0] }] : [])]);
 
   // Triangoli [[x,y,z] x 3] in coordinate locali, antiorari visti da fuori.
@@ -86,9 +86,43 @@
       return mesh;
     }
 
+    if (m.gola) { // maniglia a gola: un profilo a J, con l'incavo tra il labbro e il legno. Qui è aperto in alto, come si stampa; montata è capovolta
+      const { largo, labbro, base, fondo } = m, g = alto - labbro, r = Math.min(g, 6), meta = lato / 2;
+      const arco = (n, da, a, cy, cz, raggio) => Array.from({ length: n + 1 }, (_, i) => {
+        const w = da + (i * (a - da)) / n;
+        return [cy + raggio * Math.cos(w), cz + raggio * Math.sin(w)];
+      });
+      // In (y, z): lungo il legno, giù nell'incavo, su per il labbro, la punta tonda e il davanti.
+      const profilo = [[0, 0], [base, 0], ...(g - r > 1e-6 ? [[base, g - r]] : []), ...arco(8, Math.PI, Math.PI / 2, base + r, g - r, r).slice(1),
+        ...arco(12, -Math.PI / 2, Math.PI / 2, largo - labbro / 2, alto - labbro / 2, labbro / 2), [0, alto]];
+      const giro = [profilo.at(-1), ...profilo.slice(0, -1)];
+      faccia(0, 0, -1, ventaglio(giro));
+      faccia(0, lato, 1, ventaglio(giro));
+      S.vitiAngolare(m).forEach(({ punto: [x, y] }, i) => {
+        const a = i * meta, b = a + meta, d = m.dado / 2, foro = cerchio(LATI, m.foro / 2, 0, [x, y]);
+        profilo.slice(1, -1).forEach((p, j) => {
+          const q = profilo[j + 2];
+          mesh.push([[a, ...p], [a, ...q], [b, ...q]], [[a, ...p], [b, ...q], [b, ...p]]);
+        });
+        // Il foro della vite è cieco. Il dado entra in una fessura dal lato opposto all'incavo, che finisce a punta e si stampa senza supporti.
+        const cava = [[x - d, 0], [x + d, 0], [x + d, y + d / Math.sqrt(3)], [x, y + (2 * d) / Math.sqrt(3)], [x - d, y + d / Math.sqrt(3)]];
+        faccia(2, 0, -1, corona(rettangolo(a, 0, b, base), foro));
+        parete(2, foro, 0, sede);
+        faccia(2, sede, 1, corona(cava, foro));
+        cava.slice(1).forEach((p, j) => {
+          const q = cava[(j + 2) % 5];
+          mesh.push([punto(2, p, sede), punto(2, q, F), punto(2, q, sede)], [punto(2, p, sede), punto(2, p, F), punto(2, q, F)]);
+        });
+        faccia(2, F, -1, corona(cava, foro));
+        parete(2, foro, F, fondo);
+        faccia(2, fondo, -1, ventaglio(foro));
+        faccia(1, 0, -1, corona(rettangolo(0, a, alto, b), rettangolo(sede, x - d, F, x + d)));
+      });
+      return mesh;
+    }
+
     if (m.tipo === 'maniglia') {
-      const { largo, piede, gamba, barra } = m, A = 2 * piede, P = A + gamba;
-      const R = Math.min(16, alto - F - 1), r = Math.min(6, alto - barra - 1), SMUSSO = Math.min(2, barra / 4);
+      const { largo, piede, gamba } = m, A = 2 * piede, P = A + gamba, R = 16, SMUSSO = 2;
       // Due piedi come mezze piastrine: x lungo la maniglia, z via dal legno.
       S.vitiAngolare(m).forEach(({ punto: [x, y] }, i) => {
         const a = i * (lato - A), b = a + A, meta = rettangolo(a, 0, b, largo), [c, d] = i ? [lato - P, a] : [b, P], filo = i ? a : b;
@@ -102,12 +136,12 @@
       });
       // L'arco: coppie di punti (x, z), fuori e dentro. Gli spigoli sono smussati, per la mano.
       const curva = Array.from({ length: 9 }, (_, i) => {
-        const g = Math.PI - (i * Math.PI) / 16, su = (x, z, raggio) => [x + raggio * Math.cos(g), z + raggio * Math.sin(g)];
-        return [su(A + R, alto - R, R), su(P + r, alto - barra - r, r)];
+        const g = Math.PI - (i * Math.PI) / 16, su = (r) => [A + R + r * Math.cos(g), alto - R + r * Math.sin(g)];
+        return [su(R), su(R - gamba)];
       });
       const mezza = [[[A, F], [P, 0]], ...curva], specchio = ([x, z]) => [lato - x, z];
       const giri = [...mezza, ...mezza.map((k) => k.map(specchio)).reverse()].map(([e, d], i, tutti) => {
-        const s = i && i < tutti.length - 1 ? SMUSSO : 0, spessa = Math.hypot(d[0] - e[0], d[1] - e[1]), verso = [d[0] - e[0], d[1] - e[1]].map((n) => (n * s) / spessa);
+        const s = i && i < tutti.length - 1 ? SMUSSO : 0, verso = [d[0] - e[0], d[1] - e[1]].map((n) => (n * s) / gamba);
         const p = ([x, z], y, k) => [x + k * verso[0], y, z + k * verso[1]];
         return [p(e, s, 0), p(e, largo - s, 0), p(e, largo, 1), p(d, largo, -1), p(d, largo - s, 0), p(d, s, 0), p(d, 0, -1), p(e, 0, 1)];
       });
@@ -137,7 +171,7 @@
     let x = 0, y = 0, fila = 0;
     angolari.posti.forEach(({ tipo }, i) => {
       const m = angolari[tipo];
-      const sdraiata = tipo === 'maniglia'; // su un fianco: gli strati seguono l'arco e non servono supporti
+      const sdraiata = tipo === 'maniglia'; // sul lato che va in basso: così non servono supporti
       if (i && (i % PER_RIGA === 0 || sdraiata)) { x = 0; y += fila + DISTANZA; fila = 0; }
       const dx = x, dy = y;
       for (const t of (mesh[tipo] = mesh[tipo] || S.meshAngolare(m))) tutti.push(t.map(([a, b, c]) => (sdraiata ? [a + dx, m.alto - c + dy, b] : [a + dx, b + dy, c])));

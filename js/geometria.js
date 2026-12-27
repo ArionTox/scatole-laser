@@ -413,31 +413,32 @@
     // Maniglia al centro della faccia esterna scelta. Le viti entrano da dentro, i dadi stanno nei piedi.
     function mettiManiglia() {
       const id = p.maniglia, lunga = id === 'fronte' || id === 'retro', q = lunga ? fronte : fianco, [E, fondoE] = lunga ? [L, W] : [W, L];
-      const solo = { fronte, retro, sinistra: fianco, destra }[id], largo = 16, piede = 6.5, gamba = 10, occupati = occupatiSu(q, E);
-      // A filo: esce quanto le pareti accanto, con la barra più sottile se lo spazio è poco.
-      const aFilo = p.manigliaAFilo && S.latiSporgenti(p, id), alto = aFilo ? Math.max(8, p.sporgenza) : 38, barra = Math.min(10, Math.max(3.5, alto / 3));
+      const solo = { fronte, retro, sinistra: fianco, destra }[id], piede = 6.5, gamba = 10, occupati = occupatiSu(q, E);
+      // A filo con le pareti accanto è a gola, con l'incavo aperto in basso: più alta, con il foro in alto e dentro spazio per la vite e il dado.
+      const gola = p.manigliaAFilo && S.latiSporgenti(p, id), alto = gola ? Math.max(8, 12.2 - t, p.sporgenza) : 38;
+      const largo = gola ? 28 : 16, quota = gola ? 6 : 8, labbro = Math.min(5, Math.max(3, alto / 4)), sotto = gola ? largo - quota : quota, mezzo = H / 2 + sotto - largo / 2;
       const libera = (c, v, legno) => [-1, 1].every((k) => {
-        const u = E / 2 + k * c, [a, b] = [u - k * piede, u + k * piede].map((x, i) => (i ? x : x - k * gamba)).sort((x, y) => x - y);
+        const u = E / 2 + k * c, [a, b] = [u - k * piede, u + k * piede].map((x, i) => (i ? x : x - k * (gola ? c : gamba))).sort((x, y) => x - y);
         return pezzoForabile(solo.pezzi, u, v, legno)
-          && a > t + 1 && b < E - t - 1 && v - largo / 2 >= 0 && v + largo / 2 <= H // il piede, tra le pareti che sporgono
-          && !daFare.some(([w, x, y]) => w === q && x > a - 4 && x < b + 4 && Math.abs(y - v) < largo / 2 + 4) // le altre viti, fuori
+          && a > t + 1 && b < E - t - 1 && v - sotto >= 0 && v - sotto + largo <= H // il piede, tra le pareti che sporgono
+          && !daFare.some(([w, x, y]) => w === q && x > a - 4 && x < b + 4 && y > v - sotto - 4 && y < v - sotto + largo + 4) // le altre viti, fuori
           && v > base + 4 && !occupati.some((o) => u > o.u0 - 4 && u < o.u1 + 4 && v > o.v0 - 4 && v < o.v1 + 4); // la testa della vite, dentro
       });
       const trovato = conLegno((legno) => {
         // Prima vicino a metà altezza, anche più corta, poi ovunque.
         for (const massimo of [20, H / 2]) for (const c of [60, 55, 50, 45, 40])
-          for (let s = 0; s <= massimo; s++) for (const v of [H / 2 + s, H / 2 - s]) if (libera(c, v, legno)) return [c, v];
+          for (let s = 0; s <= massimo; s++) for (const v of [mezzo + s, mezzo - s]) if (libera(c, v, legno)) return [c, v];
         return null;
       });
       if (!trovato) throw new Error(`Non c'è posto per la maniglia su ${solo.nome}: servono circa 12 cm di larghezza e ${scrivi(Math.ceil(2 * p.legno + FORO))} mm di parete libera in altezza. Scegli un'altra faccia, ingrandisci la scatola o riduci il legno intorno ai fori.`);
-      const [c, v] = trovato, lato = 2 * (c + piede), u = E / 2 - lato / 2, z = v - largo / 2;
-      esito.maniglia = { tipo: 'maniglia', lato, largo, alto, barra, c, F, sede, foro: FORO, dado: DADO, piede, gamba, dove: solo.nome, daCentro: fondoE / 2 };
-      if (aFilo && p.sporgenza < alto) avvisi.push(`La maniglia esce ${scrivi(alto - p.sporgenza)} mm più dei lati: sotto gli 8 mm non c'è posto per i dadi.`);
-      if (alto - barra < 20 - EPS) avvisi.push(`Dietro la maniglia restano solo ${scrivi(Math.round(alto - barra))} mm e le dita non passano. Per afferrarla bene porta la sporgenza ad almeno 30 mm.`);
+      const [c, v] = trovato, lato = 2 * (c + piede), giro = gola ? -1 : 1, u = E / 2 - (giro * lato) / 2, z = v - giro * quota; // la gola è girata di 180°
+      esito.maniglia = { tipo: 'maniglia', lato, largo, quota, alto, c, F, sede, foro: FORO, dado: DADO, piede, gamba, gola, labbro, base: 12, fondo: Math.min(11 - t, alto - 1.2), dove: solo.nome, daCentro: fondoE / 2 };
+      if (gola && p.sporgenza < alto - EPS) avvisi.push(`La maniglia esce ${scrivi(alto - p.sporgenza)} mm più dei lati: per la vite e il dado le servono almeno ${scrivi(alto)} mm di sporgenza.`);
+      if (gola && alto - labbro < 10) avvisi.push(`Nell'incavo della maniglia restano ${scrivi(Math.round(alto - labbro))} mm: entra solo la punta delle dita. Con almeno 14 mm di sporgenza si afferra meglio.`);
       daFare.push(...[-c, c].map((k) => [q, E / 2 + k, v, solo]));
       esito.posti.push({ tipo: 'maniglia', z, ...{
-        fronte: { x: u, y: 0, assi: [[1, 0, 0], [0, 0, 1], [0, -1, 0]] }, retro: { x: u, y: W, assi: [[1, 0, 0], [0, 0, 1], [0, 1, 0]] },
-        sinistra: { x: 0, y: u, assi: [[0, 1, 0], [0, 0, 1], [-1, 0, 0]] }, destra: { x: L, y: u, assi: [[0, 1, 0], [0, 0, 1], [1, 0, 0]] },
+        fronte: { x: u, y: 0, assi: [[giro, 0, 0], [0, 0, giro], [0, -1, 0]] }, retro: { x: u, y: W, assi: [[giro, 0, 0], [0, 0, giro], [0, 1, 0]] },
+        sinistra: { x: 0, y: u, assi: [[0, giro, 0], [0, 0, giro], [-1, 0, 0]] }, destra: { x: L, y: u, assi: [[0, giro, 0], [0, 0, giro], [1, 0, 0]] },
       }[id] });
     }
   }

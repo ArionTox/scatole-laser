@@ -118,7 +118,7 @@
     if (angolari?.piastrina) passi.push('Avvita le piastrine in piano, prima di montare la scatola. I dadi vanno nelle tasche esagonali, le viti entrano da fuori.');
     else if (p.piastrine && !s.pannelli.some((q) => q.id !== 'fondo' && q.pezzi.length > 1)) note.push('Nessuna parete è divisa, quindi non servono piastrine.');
     if (angolari?.maniglia) {
-      passi.push(`Avvita la maniglia su ${angolari.maniglia.dove}, prima di montare la scatola. Qui le viti entrano da dentro e i dadi vanno nelle tasche della maniglia.`);
+      passi.push(`Avvita la maniglia su ${angolari.maniglia.dove}, prima di montare la scatola. Qui le viti entrano da dentro e i dadi vanno ${angolari.maniglia.gola ? 'nelle fessure sopra la' : 'nelle tasche della'} maniglia.`);
       if (p.angolari === 'nessuno') note.push('Tirando la maniglia la parete può staccarsi. Incolla gli spigoli o aggiungi gli angolari.');
     }
     if (p.spigoli === 'croce') {
