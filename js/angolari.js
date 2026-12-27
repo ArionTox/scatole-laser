@@ -87,7 +87,8 @@
     }
 
     if (m.tipo === 'maniglia') {
-      const { largo, piede, gamba } = m, A = 2 * piede, P = A + gamba, R = 16, SMUSSO = 2;
+      const { largo, piede, gamba, barra } = m, A = 2 * piede, P = A + gamba;
+      const R = Math.min(16, alto - F - 1), r = Math.min(6, alto - barra - 1), SMUSSO = Math.min(2, barra / 4);
       // Due piedi come mezze piastrine: x lungo la maniglia, z via dal legno.
       S.vitiAngolare(m).forEach(({ punto: [x, y] }, i) => {
         const a = i * (lato - A), b = a + A, meta = rettangolo(a, 0, b, largo), [c, d] = i ? [lato - P, a] : [b, P], filo = i ? a : b;
@@ -101,12 +102,12 @@
       });
       // L'arco: coppie di punti (x, z), fuori e dentro. Gli spigoli sono smussati, per la mano.
       const curva = Array.from({ length: 9 }, (_, i) => {
-        const g = Math.PI - (i * Math.PI) / 16, su = (r) => [A + R + r * Math.cos(g), alto - R + r * Math.sin(g)];
-        return [su(R), su(R - gamba)];
+        const g = Math.PI - (i * Math.PI) / 16, su = (x, z, raggio) => [x + raggio * Math.cos(g), z + raggio * Math.sin(g)];
+        return [su(A + R, alto - R, R), su(P + r, alto - barra - r, r)];
       });
       const mezza = [[[A, F], [P, 0]], ...curva], specchio = ([x, z]) => [lato - x, z];
       const giri = [...mezza, ...mezza.map((k) => k.map(specchio)).reverse()].map(([e, d], i, tutti) => {
-        const s = i && i < tutti.length - 1 ? SMUSSO : 0, verso = [d[0] - e[0], d[1] - e[1]].map((n) => (n * s) / gamba);
+        const s = i && i < tutti.length - 1 ? SMUSSO : 0, spessa = Math.hypot(d[0] - e[0], d[1] - e[1]), verso = [d[0] - e[0], d[1] - e[1]].map((n) => (n * s) / spessa);
         const p = ([x, z], y, k) => [x + k * verso[0], y, z + k * verso[1]];
         return [p(e, s, 0), p(e, largo - s, 0), p(e, largo, 1), p(d, largo, -1), p(d, largo - s, 0), p(d, s, 0), p(d, 0, -1), p(e, 0, 1)];
       });

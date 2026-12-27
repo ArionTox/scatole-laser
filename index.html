@@ -40,7 +40,7 @@
           <label><input type="radio" name="spigoli" value="fessure"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M4 4h40v24H4z"/><path class="pieno" d="M30 7h5v5h-5zM30 14h5v5h-5zM30 21h5v5h-5z"/></svg><b>A fessure</b> <small>come il fondo rialzato</small></label>
           <label><input type="radio" name="spigoli" value="croce"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M4 17h40v6H4z"/><path class="pieno" d="M29 3h6v26h-6z"/></svg><b>A croce</b> <small>senza colla</small></label>
         </div>
-        <div data-campo="sporgenza" data-aiuto="Quanto le pareti escono oltre gli angoli.">Sporgenza</div>
+        <div data-campo="sporgenza" data-aiuto="Quanto le pareti escono oltre gli angoli. È compresa nelle misure esterne.">Sporgenza</div>
       </fieldset>
 
       <details>
@@ -54,6 +54,7 @@
         </div>
         <label class="spunta"><input type="checkbox" name="piastrine"> Piastrine, dove si dividono le pareti</label>
         <div class="campo"><label for="maniglia">Maniglia</label><select id="maniglia" name="maniglia"><option value="nessuna">Nessuna</option><option value="fronte">Fronte</option><option value="retro">Retro</option><option value="sinistra">Sinistra</option><option value="destra">Destra</option></select></div>
+        <label class="spunta" id="maniglia-a-filo"><input type="checkbox" name="manigliaAFilo"> Alta come la sporgenza, a filo con i lati</label>
         <div data-campo="legno" data-aiuto="Dal foro della vite al bordo o all'incastro più vicino. Se lo aumenti, i pezzi da stampare diventano più grandi.">Legno intorno ai fori</div>
         <button type="button" id="stl" hidden>Scarica i pezzi da stampare (STL)</button>
       </details>

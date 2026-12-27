@@ -13,7 +13,7 @@
     lunghezza: 600, larghezza: 250, altezza: 150, misure: 'esterne', spessore: 3, spigoli: 'denti', giunzione: 'pettine',
     dente: 10, profondita: 10, kerf: 0.1, sporgenza: 10, rialzo: 0,
     areaX: 358, areaY: 268, margine: 5, distanza: 3, foglio: 'misura', numeri: true,
-    riempimento: 'righe', passo: 0.1, angolari: 'nessuno', piastrine: false, maniglia: 'nessuna', legno: 8,
+    riempimento: 'righe', passo: 0.1, angolari: 'nessuno', piastrine: false, maniglia: 'nessuna', manigliaAFilo: false, legno: 8,
   });
 
   // Accetta sia la virgola sia il punto decimale; al millesimo, come gli SVG.
@@ -42,6 +42,9 @@
   const conAngolari = (p, tipo) => p.angolari === 'entrambi' || p.angolari === tipo;
   const conViti = (p) => p.piastrine || p.maniglia !== 'nessuna' || conAngolari(p, 'basso') || conAngolari(p, 'alto');
 
+  // Vero se accanto a questa faccia le altre pareti sporgono: a croce sempre, a fessure solo ai lati.
+  S.latiSporgenti = (p, id) => p.spigoli === 'croce' || (p.spigoli === 'fessure' && (id === 'sinistra' || id === 'destra'));
+
   S.valida = function (p) {
     const errori = {}, croce = p.spigoli === 'croce', sporge = croce || p.spigoli === 'fessure';
     const controlla = (campo, minimo, massimo) => {
@@ -60,9 +63,9 @@
 
     const t = errori.spessore ? S.INIZIALI.spessore : p.spessore;
     const minimo = Math.max(20, 2 * t + 3 * Math.max(t, 5)); // spazio per almeno 3 denti
-    const interne = p.misure === 'interne';
-    controlla('lunghezza', minimo - (interne ? 2 * t : 0), LATO_MAX);
-    controlla('larghezza', minimo - (interne ? 2 * t : 0), LATO_MAX);
+    const interne = p.misure === 'interne', o = errori.sporgenza ? S.INIZIALI.sporgenza : p.sporgenza;
+    controlla('lunghezza', minimo + (interne ? -2 * t : sporge ? 2 * o : 0), LATO_MAX);
+    controlla('larghezza', minimo + (interne ? -2 * t : croce ? 2 * o : 0), LATO_MAX);
     controlla('altezza', (croce ? Math.max(minimo, 4 * t + 20) : minimo) - (interne ? t : 0), LATO_MAX);
     if (croce || p.rialzo !== 0) {
       const min = rialzoMinimo(t), max = interne ? 1000 : errori.altezza ? LATO_MAX : p.altezza - t - 10;
@@ -411,6 +414,8 @@
     function mettiManiglia() {
       const id = p.maniglia, lunga = id === 'fronte' || id === 'retro', q = lunga ? fronte : fianco, [E, fondoE] = lunga ? [L, W] : [W, L];
       const solo = { fronte, retro, sinistra: fianco, destra }[id], largo = 16, piede = 6.5, gamba = 10, occupati = occupatiSu(q, E);
+      // A filo: esce quanto le pareti accanto, con la barra più sottile se lo spazio è poco.
+      const aFilo = p.manigliaAFilo && S.latiSporgenti(p, id), alto = aFilo ? Math.max(8, p.sporgenza) : 38, barra = Math.min(10, Math.max(3.5, alto / 3));
       const libera = (c, v, legno) => [-1, 1].every((k) => {
         const u = E / 2 + k * c, [a, b] = [u - k * piede, u + k * piede].map((x, i) => (i ? x : x - k * gamba)).sort((x, y) => x - y);
         return pezzoForabile(solo.pezzi, u, v, legno)
@@ -426,7 +431,9 @@
       });
       if (!trovato) throw new Error(`Non c'è posto per la maniglia su ${solo.nome}: servono circa 12 cm di larghezza e ${scrivi(Math.ceil(2 * p.legno + FORO))} mm di parete libera in altezza. Scegli un'altra faccia, ingrandisci la scatola o riduci il legno intorno ai fori.`);
       const [c, v] = trovato, lato = 2 * (c + piede), u = E / 2 - lato / 2, z = v - largo / 2;
-      esito.maniglia = { tipo: 'maniglia', lato, largo, alto: 38, c, F, sede, foro: FORO, dado: DADO, piede, gamba, dove: solo.nome, daCentro: fondoE / 2 };
+      esito.maniglia = { tipo: 'maniglia', lato, largo, alto, barra, c, F, sede, foro: FORO, dado: DADO, piede, gamba, dove: solo.nome, daCentro: fondoE / 2 };
+      if (aFilo && p.sporgenza < alto) avvisi.push(`La maniglia esce ${scrivi(alto - p.sporgenza)} mm più dei lati: sotto gli 8 mm non c'è posto per i dadi.`);
+      if (alto - barra < 20 - EPS) avvisi.push(`Dietro la maniglia restano solo ${scrivi(Math.round(alto - barra))} mm e le dita non passano. Per afferrarla bene porta la sporgenza ad almeno 30 mm.`);
       daFare.push(...[-c, c].map((k) => [q, E / 2 + k, v, solo]));
       esito.posti.push({ tipo: 'maniglia', z, ...{
         fronte: { x: u, y: 0, assi: [[1, 0, 0], [0, 0, 1], [0, -1, 0]] }, retro: { x: u, y: W, assi: [[1, 0, 0], [0, 0, 1], [0, 1, 0]] },
@@ -442,8 +449,9 @@
     // A fessure sporgono solo fronte e retro: i denti dei lati li attraversano, come fa il fondo rialzato.
     const fessure = p.spigoli === 'fessure';
     const b = p.rialzo, rialzato = b > 0, o = croce || fessure ? p.sporgenza : 0, oy = croce ? o : 0;
-    const L = p.lunghezza + (interne ? 2 * t : 0);
-    const W = p.larghezza + (interne ? 2 * t : 0);
+    // Le misure esterne comprendono le pareti che sporgono; L e W sono da spigolo a spigolo.
+    const L = p.lunghezza + (interne ? 2 * t : -2 * o);
+    const W = p.larghezza + (interne ? 2 * t : -2 * oy);
     const H = p.altezza + (interne ? b + t : 0);
     const X = p.areaX - 2 * p.margine, Y = p.areaY - 2 * p.margine;
     // A croce: il fondo poggia nelle mortase delle due pareti lunghe, così attraversa il lato corto.

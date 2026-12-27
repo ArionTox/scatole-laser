@@ -6,7 +6,7 @@
   const modulo = $('modulo');
   const CHIAVE = 'scatole-falcon-a1-pro';
   const NUMERICI = Object.keys(S.INIZIALI).filter((k) => typeof S.INIZIALI[k] === 'number');
-  const SCELTE = Object.keys(S.INIZIALI).filter((k) => typeof S.INIZIALI[k] === 'string'), SPUNTE = ['numeri', 'piastrine'];
+  const SCELTE = Object.keys(S.INIZIALI).filter((k) => typeof S.INIZIALI[k] === 'string'), SPUNTE = ['numeri', 'piastrine', 'manigliaAFilo'];
   const USATI_DAL_PROVINO = ['spessore', 'dente', 'profondita', 'kerf', 'margine', 'distanza', 'sporgenza', 'rialzo'];
   // Con valori sbagliati il provino bloccherebbe la pagina: si controlla anche al clic, non solo nel pulsante.
   const provinoPronto = (errori) => !USATI_DAL_PROVINO.some((c) => errori[c]);
@@ -62,6 +62,7 @@
     $('dec-uso').textContent = righe
       ? 'Le incisioni sono righe verdi già riempite. In Falcon Design Space lascia quel livello su "Line Engraving".'
       : 'Le incisioni sono contorni verdi. In Falcon Design Space imposta quel livello su "Fill Engraving", altrimenti incide solo il bordo.';
+    $('maniglia-a-filo').hidden = p.maniglia === 'nessuna' || !S.latiSporgenti(p, p.maniglia);
     for (const c of NUMERICI) {
       const e = errori[c] || '';
       $(`${c}-msg`).textContent = e;
@@ -104,7 +105,7 @@
     salva(p);
     const pezzi = s.pannelli.reduce((n, q) => n + q.pezzi.length, 0), divisa = pezzi > s.pannelli.length;
     $('totali').textContent = `${quanti(pezzi, 'pezzo', 'pezzi')} su ${quanti(fogli.length, 'foglio', 'fogli')}`;
-    $('ingombro').textContent = `Esterno ${mm(s.L)} × ${mm(s.W)} × ${mm(s.H)} mm${s.sporgenza ? `, con le sporgenze ${mm(s.L + 2 * s.sporgenza)} × ${mm(s.W + 2 * s.sporgenzaY)}` : ''}. Interno ${mm(s.L - 2 * p.spessore)} × ${mm(s.W - 2 * p.spessore)} × ${mm(s.H - s.piede - p.spessore)} mm.`;
+    $('ingombro').textContent = `Esterno ${mm(s.L + 2 * s.sporgenza)} × ${mm(s.W + 2 * s.sporgenzaY)} × ${mm(s.H)} mm${s.sporgenza ? ', sporgenze comprese' : ''}. Interno ${mm(s.L - 2 * p.spessore)} × ${mm(s.W - 2 * p.spessore)} × ${mm(s.H - s.piede - p.spessore)} mm.`;
     mostra('avviso', s.avvisi.join(' '));
     const passi = [], note = [];
     if (angolari) {
