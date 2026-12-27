@@ -58,7 +58,7 @@
     $('sporgenza').closest('.campo').hidden = p.spigoli === 'denti';
     const righe = p.riempimento === 'righe';
     $('passo').closest('.campo').hidden = !righe;
-    $('legno').closest('.campo').hidden = p.angolari === 'nessuno' && !p.piastrine;
+    $('legno').closest('.campo').hidden = p.angolari === 'nessuno' && !p.piastrine && p.maniglia === 'nessuna';
     $('dec-uso').textContent = righe
       ? 'Le incisioni sono righe verdi già riempite. In Falcon Design Space lascia quel livello su "Line Engraving".'
       : 'Le incisioni sono contorni verdi. In Falcon Design Space imposta quel livello su "Fill Engraving", altrimenti incide solo il bordo.';
@@ -72,6 +72,7 @@
     // Un gruppo chiuso dice comunque che cosa contiene: le scelte fatte, o la sua prima misura.
     for (const d of modulo.querySelectorAll('details')) {
       const scelte = [...d.querySelectorAll('[type=radio]:checked, [name=piastrine]:checked')].map((i) => i.closest('label').textContent.trim().split(',')[0]);
+      if (p.maniglia !== 'nessuna' && d.querySelector('#maniglia')) scelte.push('Maniglia');
       d.querySelector('small').textContent = scelte.join(' + ') || `${d.querySelector('input').value} mm`;
     }
     let s = null, problema = Object.keys(errori).length ? 'Correggi i valori segnalati per generare i fogli.' : '';
@@ -108,13 +109,17 @@
     const passi = [], note = [];
     if (angolari) {
       const viti = S.quanteViti(angolari);
-      note.push(`Servono ${angolari.posti.length} pezzi stampati in 3D, ${viti} viti M3×12 a testa svasata e ${viti} dadi M3. La testa delle viti sporge circa 1,5 mm dal legno.`);
+      note.push(`Pezzi da stampare in 3D: ${angolari.posti.length}. Servono ${viti} viti M3×12 a testa svasata e ${viti} dadi M3. La testa delle viti sporge circa 1,5 mm dal legno.`);
     }
     if (divisa && !s.pannelli.some((q) => q.dritta)) passi.push(p.giunzione === 'rondine'
       ? 'Unisci prima i pezzi divisi. Appoggiali in piano e premi i denti dall\'alto. Non serve colla.'
       : `Unisci prima i pezzi divisi, in piano. ${angolari?.piastrina ? 'Incolla solo dove non ci sono le piastrine.' : 'Incollali e aspetta che la colla sia asciutta.'}`);
     if (angolari?.piastrina) passi.push('Avvita le piastrine in piano, prima di montare la scatola. I dadi vanno nelle tasche esagonali, le viti entrano da fuori.');
     else if (p.piastrine && !s.pannelli.some((q) => q.id !== 'fondo' && q.pezzi.length > 1)) note.push('Nessuna parete è divisa, quindi non servono piastrine.');
+    if (angolari?.maniglia) {
+      passi.push(`Avvita la maniglia su ${angolari.maniglia.dove}, prima di montare la scatola. Qui le viti entrano da dentro e i dadi vanno nelle tasche della maniglia.`);
+      if (p.angolari === 'nessuno') note.push('Tirando la maniglia la parete può staccarsi. Incolla gli spigoli o aggiungi gli angolari.');
+    }
     if (p.spigoli === 'croce') {
       const [lunghe, corte] = s.lunghe ? ['Fronte e Retro', 'Sinistra e Destra'] : ['Sinistra e Destra', 'Fronte e Retro'];
       passi.push(`Infila il fondo nelle fessure di ${lunghe}.`, `Fai scendere ${corte} dall'alto.`);

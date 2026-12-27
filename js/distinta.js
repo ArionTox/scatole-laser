@@ -4,7 +4,7 @@
   const S = globalThis.Scatola;
   S.NOTA_DISTINTA = 'Le misure del legno sono del pezzo grezzo: comprendono il bordo, almeno 1 cm in più del pezzo finito.';
 
-  // Una riga per pezzo di legno, poi angolari, viti e dadi. Lo spessore non si arrotonda: decide gli incastri.
+  // Una riga per pezzo di legno, poi pezzi stampati, viti e dadi. Lo spessore non si arrotonda: decide gli incastri.
   S.distinta = function (scatola, fogli, p) {
     const grezzo = Math.max(10, 2 * p.margine);
     const foglioDi = new Map(fogli.flatMap((f, i) => f.pezzi.map((z) => [z.id, i + 1])));
@@ -14,7 +14,7 @@
     }));
     const a = scatola.angolari;
     if (!a) return righe;
-    for (const [tipo, nome] of [['basso', 'Angolare in basso'], ['alto', 'Angolare in alto'], ['piastrina', 'Piastrina']]) if (a[tipo]) {
+    for (const [tipo, nome] of [['basso', 'Angolare in basso'], ['alto', 'Angolare in alto'], ['piastrina', 'Piastrina'], ['maniglia', 'Maniglia']]) if (a[tipo]) {
       const { lato, largo = lato } = a[tipo];
       righe.push({ nome, quantita: a.posti.filter((q) => q.tipo === tipo).length, lunghezza: Math.round(lato), larghezza: Math.round(largo), spessore: Math.round(a[tipo].alto), dove: 'Stampa 3D' });
     }

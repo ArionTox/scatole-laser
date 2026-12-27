@@ -53,6 +53,7 @@
           <label><input type="radio" name="angolari" value="entrambi"> In basso e in alto</label>
         </div>
         <label class="spunta"><input type="checkbox" name="piastrine"> Piastrine, dove si dividono le pareti</label>
+        <div class="campo"><label for="maniglia">Maniglia</label><select id="maniglia" name="maniglia"><option value="nessuna">Nessuna</option><option value="fronte">Fronte</option><option value="retro">Retro</option><option value="sinistra">Sinistra</option><option value="destra">Destra</option></select></div>
         <div data-campo="legno" data-aiuto="Dal foro della vite al bordo o all'incastro più vicino. Se lo aumenti, i pezzi da stampare diventano più grandi.">Legno intorno ai fori</div>
         <button type="button" id="stl" hidden>Scarica i pezzi da stampare (STL)</button>
       </details>
@@ -105,7 +106,7 @@
       <p id="senza-3d" class="nota" hidden>Questo browser non mostra l'anteprima 3D. Tutto il resto funziona.</p>
       <p class="legenda" id="legenda"><i></i><span id="nome-giunzione"></span></p>
       <div id="vista-comandi">
-        <p>Trascina per ruotare. Clicca una faccia per decorarla. La faccia scelta è azzurra.</p>
+        <p>Trascina per ruotare. Ingrandisci con la rotellina o con due dita. Clicca una faccia per decorarla. La faccia scelta è azzurra.</p>
         <button type="button" class="testo" id="vista-iniziale">Vista iniziale</button>
         <div class="zoom"><button type="button" id="vista-piu" aria-label="Ingrandisci">+</button><button type="button" id="vista-meno" aria-label="Rimpicciolisci">−</button></div>
       </div>

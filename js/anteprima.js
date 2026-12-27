@@ -18,7 +18,10 @@
 
   // Pixel per mm. Conta solo la sfera che contiene la scatola, non l'angolo: ruotando la grandezza
   // resta identica e nessuno spigolo esce mai dal riquadro.
-  const raggio = (s) => Math.hypot(s.L + 2 * s.sporgenza, s.W + 2 * s.sporgenzaY, s.H) / 2;
+  const raggio = (s) => {
+    const m = s.angolari?.maniglia, scatola = Math.hypot(s.L + 2 * s.sporgenza, s.W + 2 * s.sporgenzaY, s.H) / 2;
+    return m ? Math.max(scatola, Math.hypot(m.daCentro + m.alto, m.lato / 2, s.H / 2)) : scatola;
+  };
   S.scalaVista = (s, w, h) => (0.97 * Math.min(w, h)) / (2 * raggio(s));
 
   // Un pannello nello spazio: posto(u, v, k) con k = 0 sulla faccia esterna e 1 su quella interna.
@@ -72,7 +75,7 @@
     }).flat();
   }
 
-  // Angolari e teste delle viti in coordinate della scatola, triangoli antiorari visti da fuori.
+  // Pezzi stampati e teste delle viti in coordinate della scatola, triangoli antiorari visti da fuori.
   S.triangoliAngolari = function (angolari, t) {
     const plastica = [], viti = [], pezzi = {};
     for (const { tipo, x, y, z, sx, sy, assi: [a, b, c] = [[sx, 0, 0], [0, sy, 0], [0, 0, 1]] } of angolari ? angolari.posti : []) {
@@ -282,6 +285,12 @@
         if (f) alClic(f.id, f.fuori);
       });
       area.addEventListener('pointercancel', (e) => { dita.delete(e.pointerId); da = [...dita.values()][0] || null; });
+      // Rotellina, o due dita sul touchpad: la pagina sotto non deve scorrere. Firefox può contare in righe.
+      area.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const d = e.deltaY * (e.deltaMode ? 33 : 1);
+        ingrandisci(Math.exp(-Math.max(-150, Math.min(150, d)) * 0.0015));
+      }, { passive: false });
       area.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return; // scorciatoie del browser
         const passo = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];

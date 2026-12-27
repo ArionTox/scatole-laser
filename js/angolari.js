@@ -1,4 +1,4 @@
-// Angolari e piastrine da stampare in 3D: mesh chiusa di un pezzo ed esportazione in STL. Misure in mm.
+// Angolari, piastrine e maniglia da stampare in 3D: mesh chiusa di un pezzo ed esportazione in STL. Misure in mm.
 //
 // Le facce perpendicolari all'asse k si descrivono in 2D sugli assi (u, v) = (k+1, k+2) modulo 3:
 // un contorno antiorario ha così la normale verso +k.
@@ -40,7 +40,7 @@
   }
 
   // Dove passano le viti: l'asse, e il punto in cui entrano nella faccia che tocca il legno.
-  S.vitiAngolare = ({ tipo, c, cz, lato, largo }) => (tipo === 'piastrina'
+  S.vitiAngolare = ({ tipo, c, cz, lato, largo }) => (largo
     ? [-c, c].map((k) => ({ asse: 2, punto: [lato / 2 + k, largo / 2, 0] }))
     : [{ asse: 0, punto: [0, c, cz] }, { asse: 1, punto: [c, 0, cz] }, ...(tipo === 'basso' ? [{ asse: 2, punto: [c, c, 0] }] : [])]);
 
@@ -86,6 +86,38 @@
       return mesh;
     }
 
+    if (m.tipo === 'maniglia') {
+      const { largo, piede, gamba } = m, A = 2 * piede, P = A + gamba, R = 16, SMUSSO = 2;
+      // Due piedi come mezze piastrine: x lungo la maniglia, z via dal legno.
+      S.vitiAngolare(m).forEach(({ punto: [x, y] }, i) => {
+        const a = i * (lato - A), b = a + A, meta = rettangolo(a, 0, b, largo), [c, d] = i ? [lato - P, a] : [b, P], filo = i ? a : b;
+        ala(2, [x, y], meta, meta);
+        faccia(0, i ? lato : 0, i ? 1 : -1, ventaglio(rettangolo(0, 0, largo, F)));
+        faccia(2, 0, -1, ventaglio(rettangolo(c, 0, d, largo))); // sotto la gamba
+        for (const [quota, verso] of [[0, -1], [largo, 1]]) {
+          faccia(1, quota, verso, ventaglio(rettangolo(0, a, F, b)));
+          faccia(1, quota, verso, [[[0, c], [F, filo], [0, d]]]);
+        }
+      });
+      // L'arco: coppie di punti (x, z), fuori e dentro. Gli spigoli sono smussati, per la mano.
+      const curva = Array.from({ length: 9 }, (_, i) => {
+        const g = Math.PI - (i * Math.PI) / 16, su = (r) => [A + R + r * Math.cos(g), alto - R + r * Math.sin(g)];
+        return [su(R), su(R - gamba)];
+      });
+      const mezza = [[[A, F], [P, 0]], ...curva], specchio = ([x, z]) => [lato - x, z];
+      const giri = [...mezza, ...mezza.map((k) => k.map(specchio)).reverse()].map(([e, d], i, tutti) => {
+        const s = i && i < tutti.length - 1 ? SMUSSO : 0, verso = [d[0] - e[0], d[1] - e[1]].map((n) => (n * s) / gamba);
+        const p = ([x, z], y, k) => [x + k * verso[0], y, z + k * verso[1]];
+        return [p(e, s, 0), p(e, largo - s, 0), p(e, largo, 1), p(d, largo, -1), p(d, largo - s, 0), p(d, s, 0), p(d, 0, -1), p(e, 0, 1)];
+      });
+      const uguali = (a, b) => a.every((n, k) => Math.abs(n - b[k]) < 1e-9);
+      giri.slice(1).forEach((b, i) => giri[i].forEach((p, j) => {
+        const k = (j + 1) % 8, a = giri[i];
+        for (const tri of [[p, b[k], a[k]], [p, b[j], b[k]]]) if (tri.every((q, h) => !uguali(q, tri[(h + 1) % 3]))) mesh.push(tri);
+      }));
+      return mesh;
+    }
+
     for (const k of [0, 1, 2]) {
       const u = (k + 1) % 3, v = (k + 2) % 3;
       const profilo = ventaglio([[F, F], [F, lato], [0, lato], [0, 0], [lato, 0], [lato, F]]);
@@ -104,11 +136,12 @@
     let x = 0, y = 0, fila = 0;
     angolari.posti.forEach(({ tipo }, i) => {
       const m = angolari[tipo];
-      if (i && i % PER_RIGA === 0) { x = 0; y += fila + DISTANZA; fila = 0; }
+      const sdraiata = tipo === 'maniglia'; // su un fianco: gli strati seguono l'arco e non servono supporti
+      if (i && (i % PER_RIGA === 0 || sdraiata)) { x = 0; y += fila + DISTANZA; fila = 0; }
       const dx = x, dy = y;
-      for (const t of (mesh[tipo] = mesh[tipo] || S.meshAngolare(m))) tutti.push(t.map(([a, b, c]) => [a + dx, b + dy, c]));
+      for (const t of (mesh[tipo] = mesh[tipo] || S.meshAngolare(m))) tutti.push(t.map(([a, b, c]) => (sdraiata ? [a + dx, m.alto - c + dy, b] : [a + dx, b + dy, c])));
       x += m.lato + DISTANZA;
-      fila = Math.max(fila, m.largo || m.lato);
+      fila = Math.max(fila, sdraiata ? m.alto : m.largo || m.lato);
     });
 
     const dati = new Uint8Array(84 + 50 * tutti.length), vista = new DataView(dati.buffer);

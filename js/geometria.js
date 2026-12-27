@@ -13,7 +13,7 @@
     lunghezza: 600, larghezza: 250, altezza: 150, misure: 'esterne', spessore: 3, spigoli: 'denti', giunzione: 'pettine',
     dente: 10, profondita: 10, kerf: 0.1, sporgenza: 10, rialzo: 0,
     areaX: 358, areaY: 268, margine: 5, distanza: 3, foglio: 'misura', numeri: true,
-    riempimento: 'righe', passo: 0.1, angolari: 'nessuno', piastrine: false, legno: 8,
+    riempimento: 'righe', passo: 0.1, angolari: 'nessuno', piastrine: false, maniglia: 'nessuna', legno: 8,
   });
 
   // Accetta sia la virgola sia il punto decimale; al millesimo, come gli SVG.
@@ -40,7 +40,7 @@
   // Legno tra un foro e qualunque taglio: quello scelto, e meno solo se una giunzione è nel punto sbagliato.
   const LEGNO_MINIMO = 5;
   const conAngolari = (p, tipo) => p.angolari === 'entrambi' || p.angolari === tipo;
-  const conViti = (p) => p.piastrine || conAngolari(p, 'basso') || conAngolari(p, 'alto');
+  const conViti = (p) => p.piastrine || p.maniglia !== 'nessuna' || conAngolari(p, 'basso') || conAngolari(p, 'alto');
 
   S.valida = function (p) {
     const errori = {}, croce = p.spigoli === 'croce', sporge = croce || p.spigoli === 'fessure';
@@ -322,7 +322,12 @@
     };
     const giunzione = (dove) => new Error(`Un foro per le viti degli angolari in ${dove} cadrebbe su una giunzione dei pannelli. Cambia di qualche centimetro le misure della scatola, oppure la larghezza o la profondità dei denti.`);
 
-    const esito = { basso: null, alto: null, piastrina: null, posti: [] }, daFare = [];
+    const esito = { basso: null, alto: null, piastrina: null, maniglia: null, posti: [] }, daFare = [];
+    // Dove i pezzi stampati toccano la faccia interna di una parete lunga E.
+    const piastre = [], occupatiSu = (q, E) => [...piastre.filter((k) => k.q === q), ...['basso', 'alto'].filter((tipo) => esito[tipo]).flatMap((tipo) => {
+      const m = esito[tipo], { z } = esito.posti.find((k) => k.tipo === tipo);
+      return [t, E - t - m.lato].map((u) => ({ u0: u, u1: u + m.lato, v0: z, v1: z + m.alto }));
+    })];
     const metti = (tipo, c, z) => {
       const basso = tipo === 'basso', cz = basso ? c : 7;
       esito[tipo] = { tipo, lato: lato(c), alto: basso ? lato(c) : 14, c, cz, F, sede, foro: FORO, dado: DADO };
@@ -347,7 +352,8 @@
       metti('alto', ...trovato);
     }
     if (p.piastrine) mettiPiastrine();
-    for (const [q, u, v] of daFare) for (const g of q === fronte ? [fronte, retro] : q === fianco ? [fianco, destra] : [fondo]) {
+    if (p.maniglia !== 'nessuna') mettiManiglia();
+    for (const [q, u, v, solo] of daFare) for (const g of solo ? [solo] : q === fronte ? [fronte, retro] : q === fianco ? [fianco, destra] : [fondo]) {
       const z = pezzoForabile(g.pezzi, u, v, LEGNO_MINIMO);
       z.fori = [...z.fori, cerchio(u, v)];
     }
@@ -364,19 +370,15 @@
       };
       for (const [q, coppia, E] of [[fronte, ['fronte', 'retro'], L], [fianco, ['sinistra', 'destra'], W]]) {
         const campo = { u0: t + F + 3, u1: E - t - F - 3, v0: base + Math.max(1, bordo - 7), v1: H - cima + 7 };
-        const occupati = ['basso', 'alto'].filter((tipo) => esito[tipo]).flatMap((tipo) => {
-          const m = esito[tipo], { z } = esito.posti.find((k) => k.tipo === tipo);
-          return [t, E - t - m.lato].map((u) => ({ u0: u, u1: u + m.lato, v0: z, v1: z + m.alto }));
-        });
         // "giunto" è la posizione della giunzione, "x" quella della piastrina lungo di essa.
         const prova = (giunto, x, inPiedi, legno) => {
           const [u, v] = inPiedi ? [giunto, x] : [x, giunto], [du, dv] = inPiedi ? [lungo / 2, largo / 2] : [largo / 2, lungo / 2];
           const r = { u0: u - du, u1: u + du, v0: v - dv, v1: v + dv };
           if (r.u0 < campo.u0 - EPS || r.u1 > campo.u1 + EPS || r.v0 < campo.v0 - EPS || r.v1 > campo.v1 + EPS) return false;
-          if (occupati.some((k) => r.u0 < k.u1 + 1 && r.u1 > k.u0 - 1 && r.v0 < k.v1 + 1 && r.v1 > k.v0 - 1)) return false;
+          if (occupatiSu(q, E).some((k) => r.u0 < k.u1 + 1 && r.u1 > k.u0 - 1 && r.v0 < k.v1 + 1 && r.v1 > k.v0 - 1)) return false;
           const viti = [-c, c].map((k) => (inPiedi ? [u + k, v] : [u, v + k])), [a, z] = viti.map((k) => pezzoForabile(q.pezzi, ...k, legno));
           if (!a || !z || a === z) return false;
-          occupati.push(r);
+          piastre.push({ q, ...r });
           daFare.push(...viti.map((k) => [q, ...k]));
           for (const id of coppia) {
             const [punto, versoU, dentro] = facce[id], [px, py, pz] = punto(r.u0, r.v0), su = [0, 0, 1];
@@ -403,6 +405,33 @@
       }
       if (esito.posti.some((k) => k.tipo === 'piastrina')) esito.piastrina = { tipo: 'piastrina', lato: lungo, largo, alto: F, c, F, sede, foro: FORO, dado: DADO };
       if (senza.length) avvisi.push(`Non c'è posto per tutte le piastrine dove si divide ${senza.map((q) => (q === fronte ? 'Fronte e Retro' : 'Sinistra e Destra')).join(', ')}. Lì incolla la giunzione.`);
+    }
+
+    // Maniglia al centro della faccia esterna scelta. Le viti entrano da dentro, i dadi stanno nei piedi.
+    function mettiManiglia() {
+      const id = p.maniglia, lunga = id === 'fronte' || id === 'retro', q = lunga ? fronte : fianco, [E, fondoE] = lunga ? [L, W] : [W, L];
+      const solo = { fronte, retro, sinistra: fianco, destra }[id], largo = 16, piede = 6.5, gamba = 10, occupati = occupatiSu(q, E);
+      const libera = (c, v, legno) => [-1, 1].every((k) => {
+        const u = E / 2 + k * c, [a, b] = [u - k * piede, u + k * piede].map((x, i) => (i ? x : x - k * gamba)).sort((x, y) => x - y);
+        return pezzoForabile(solo.pezzi, u, v, legno)
+          && a > t + 1 && b < E - t - 1 && v - largo / 2 >= 0 && v + largo / 2 <= H // il piede, tra le pareti che sporgono
+          && !daFare.some(([w, x, y]) => w === q && x > a - 4 && x < b + 4 && Math.abs(y - v) < largo / 2 + 4) // le altre viti, fuori
+          && v > base + 4 && !occupati.some((o) => u > o.u0 - 4 && u < o.u1 + 4 && v > o.v0 - 4 && v < o.v1 + 4); // la testa della vite, dentro
+      });
+      const trovato = conLegno((legno) => {
+        // Prima vicino a metà altezza, anche più corta, poi ovunque.
+        for (const massimo of [20, H / 2]) for (const c of [60, 55, 50, 45, 40])
+          for (let s = 0; s <= massimo; s++) for (const v of [H / 2 + s, H / 2 - s]) if (libera(c, v, legno)) return [c, v];
+        return null;
+      });
+      if (!trovato) throw new Error(`Non c'è posto per la maniglia su ${solo.nome}: servono circa 12 cm di larghezza e ${scrivi(Math.ceil(2 * p.legno + FORO))} mm di parete libera in altezza. Scegli un'altra faccia, ingrandisci la scatola o riduci il legno intorno ai fori.`);
+      const [c, v] = trovato, lato = 2 * (c + piede), u = E / 2 - lato / 2, z = v - largo / 2;
+      esito.maniglia = { tipo: 'maniglia', lato, largo, alto: 38, c, F, sede, foro: FORO, dado: DADO, piede, gamba, dove: solo.nome, daCentro: fondoE / 2 };
+      daFare.push(...[-c, c].map((k) => [q, E / 2 + k, v, solo]));
+      esito.posti.push({ tipo: 'maniglia', z, ...{
+        fronte: { x: u, y: 0, assi: [[1, 0, 0], [0, 0, 1], [0, -1, 0]] }, retro: { x: u, y: W, assi: [[1, 0, 0], [0, 0, 1], [0, 1, 0]] },
+        sinistra: { x: 0, y: u, assi: [[0, 1, 0], [0, 0, 1], [-1, 0, 0]] }, destra: { x: L, y: u, assi: [[0, 1, 0], [0, 0, 1], [1, 0, 0]] },
+      }[id] });
     }
   }
 
