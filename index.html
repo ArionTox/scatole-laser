@@ -56,8 +56,26 @@
         <div class="campo"><label for="maniglia">Maniglia</label><select id="maniglia" name="maniglia"><option value="nessuna">Nessuna</option><option value="fronte">Fronte</option><option value="retro">Retro</option><option value="sinistra">Sinistra</option><option value="destra">Destra</option></select></div>
         <label class="spunta" id="maniglia-a-filo"><input type="checkbox" name="manigliaAFilo"> A gola, a filo con i lati che sporgono</label>
         <div data-campo="legno" data-aiuto="Dal foro della vite al bordo o all'incastro più vicino. Se lo aumenti, i pezzi da stampare diventano più grandi.">Legno intorno ai fori</div>
-        <button type="button" id="stl" hidden>Scarica i pezzi da stampare (STL)</button>
       </details>
+      <details id="gruppo-divisorie">
+        <summary>Divisorie <small></small></summary>
+        <div data-campo="divisorie" data-unita="" data-aiuto="In piedi, da Fronte a Retro. Si sfilano dall'alto: scorrono in guide stampate in 3D, avvitate alle pareti.">Quante divisorie</div>
+        <div id="divisorie-scelte">
+          <p class="voce" id="voce-divisorie">Come si fanno</p>
+          <div class="scelte" role="radiogroup" aria-labelledby="voce-divisorie">
+            <label><input type="radio" name="divisorieTipo" value="laser"> Al laser, nello stesso legno</label>
+            <label><input type="radio" name="divisorieTipo" value="stampa"> Stampate in 3D</label>
+          </div>
+          <p class="voce" id="voce-distanze">Distanze</p>
+          <div class="scelte" role="radiogroup" aria-labelledby="voce-distanze">
+            <label><input type="radio" name="distanze" value="uguali"> Tutte uguali</label>
+            <label><input type="radio" name="distanze" value="scelte"> Le scelgo io</label>
+          </div>
+          <div id="scomparti"></div>
+          <p class="voce" id="scomparti-nota" role="status"></p>
+        </div>
+      </details>
+      <button type="button" id="stl" hidden>Scarica i pezzi da stampare (STL)</button>
 
       <h2>Si cambiano di rado</h2>
       <details>

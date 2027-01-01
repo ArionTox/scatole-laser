@@ -14,12 +14,40 @@
 
   // ---- Modulo ----
 
-  for (const div of modulo.querySelectorAll('[data-campo]')) {
-    const c = div.dataset.campo, nome = div.textContent, aiuto = div.dataset.aiuto;
+  function faiCampo(div) {
+    const c = div.dataset.campo, nome = div.textContent, aiuto = div.dataset.aiuto, unita = div.dataset.unita ?? 'mm';
     div.className = 'campo';
     div.innerHTML = `<label for="${c}">${nome}</label>
-      <div class="valore"><input id="${c}" name="${c}" type="text" inputmode="decimal" autocomplete="off" aria-describedby="${c}-msg${aiuto ? ` ${c}-aiuto` : ''}"><span>mm</span></div>
+      <div class="valore"><input id="${c}" name="${c}" type="text" inputmode="decimal" autocomplete="off" aria-describedby="${c}-msg${aiuto ? ` ${c}-aiuto` : ''}"><span>${unita}</span></div>
       <small class="messaggio" id="${c}-msg"></small>${aiuto ? `<small id="${c}-aiuto">${aiuto}</small>` : ''}`;
+  }
+  modulo.querySelectorAll('[data-campo]').forEach(faiCampo);
+
+  // Un campo per ogni scomparto tranne l'ultimo, che prende quello che resta.
+  const campiScomparti = () => [...$('scomparti').querySelectorAll('input')];
+  const scrivi = (n) => String(n).replace('.', ',');
+  function metti(larghezze) {
+    $('scomparti').replaceChildren(...larghezze.map((n, i) => {
+      const div = document.createElement('div');
+      div.dataset.campo = `scomparto-${i + 1}`;
+      div.textContent = `Scomparto ${i + 1}${i ? '' : ', da Sinistra'}`;
+      faiCampo(div);
+      div.querySelector('input').value = Number.isNaN(n) ? '' : scrivi(n);
+      return div;
+    }));
+  }
+  // Se cambia il numero restano le misure già scritte, anche quelle tolte per un attimo mentre si scrive "10".
+  // Quelle nuove dividono in parti uguali lo spazio rimasto.
+  let ricordate = [];
+  function adegua(p) {
+    const ci = campiScomparti().length, n = p.divisorie;
+    if (p.distanze !== 'scelte' || n === ci || !Number.isInteger(n) || n < 0 || n > 20 || !(S.spazioScomparti(p) > 0)) return false;
+    p.scomparti.forEach((v, i) => { ricordate[i] = v; });
+    const vecchie = ricordate.slice(0, n), libero = S.spazioScomparti(p) - vecchie.reduce((a, v) => a + (v || 0), 0);
+    const nuova = Math.floor((libero / (n - vecchie.length + 1)) * 10) / 10;
+    if (!(nuova > 0)) metti(S.larghezzeScomparti({ ...p, distanze: 'uguali' }).slice(0, n).map((v) => Math.floor(v * 10) / 10));
+    else metti([...vecchie, ...Array(n - vecchie.length).fill(nuova)]);
+    return true;
   }
 
   function leggi() {
@@ -27,18 +55,22 @@
     for (const c of NUMERICI) p[c] = S.numero(modulo.elements[c].value);
     for (const c of SCELTE) p[c] = modulo.elements[c].value;
     for (const c of SPUNTE) p[c] = modulo.elements[c].checked;
+    p.scomparti = p.distanze === 'scelte' ? campiScomparti().map((i) => S.numero(i.value)) : [];
     return p;
   }
   function riempi(p) {
     for (const c of NUMERICI) modulo.elements[c].value = String(p[c]).replace('.', ',');
     for (const c of SCELTE) modulo.elements[c].value = p[c];
     for (const c of SPUNTE) modulo.elements[c].checked = p[c];
+    ricordate = [];
+    metti(p.scomparti);
   }
   // Un valore mancante o di tipo sbagliato torna a quello iniziale; se il resto non è valido, tutto.
   function salvati() {
     try {
       const letti = JSON.parse(localStorage.getItem(CHIAVE)) || {}, p = {};
       for (const c of Object.keys(S.INIZIALI)) p[c] = typeof letti[c] === typeof S.INIZIALI[c] ? letti[c] : S.INIZIALI[c];
+      if (!Array.isArray(p.scomparti) || !p.scomparti.every(Number.isFinite) || p.scomparti.length > 20) p.scomparti = [];
       const sana = SCELTE.every((c) => [...modulo.elements[c]].some((r) => r.value === p[c])) && !Object.keys(S.valida(p)).length;
       return sana ? p : S.INIZIALI;
     } catch { return S.INIZIALI; }
@@ -54,16 +86,19 @@
   function mostra(id, testo) { $(id).hidden = !testo; $(id).textContent = testo; }
 
   function aggiorna() {
+    if (adegua(leggi())) return aggiorna();
     const p = leggi(), errori = S.valida(p);
     $('sporgenza').closest('.campo').hidden = p.spigoli === 'denti';
     const righe = p.riempimento === 'righe';
     $('passo').closest('.campo').hidden = !righe;
-    $('legno').closest('.campo').hidden = p.angolari === 'nessuno' && !p.piastrine && p.maniglia === 'nessuna';
+    $('legno').closest('.campo').hidden = p.angolari === 'nessuno' && !p.piastrine && p.maniglia === 'nessuna' && !(p.divisorie > 0);
+    $('divisorie-scelte').hidden = !(p.divisorie > 0);
+    $('scomparti').hidden = p.distanze !== 'scelte';
     $('dec-uso').textContent = righe
       ? 'Le incisioni sono righe verdi già riempite. In Falcon Design Space lascia quel livello su "Line Engraving".'
       : 'Le incisioni sono contorni verdi. In Falcon Design Space imposta quel livello su "Fill Engraving", altrimenti incide solo il bordo.';
     $('maniglia-a-filo').hidden = p.maniglia === 'nessuna' || !S.latiSporgenti(p, p.maniglia);
-    for (const c of NUMERICI) {
+    for (const c of [...NUMERICI, ...campiScomparti().map((i) => i.name)]) {
       const e = errori[c] || '';
       $(`${c}-msg`).textContent = e;
       $(c).closest('.campo').classList.toggle('sbagliato', !!e);
@@ -74,7 +109,8 @@
     for (const d of modulo.querySelectorAll('details')) {
       const scelte = [...d.querySelectorAll('[type=radio]:checked, [name=piastrine]:checked')].map((i) => i.closest('label').textContent.trim().split(',')[0]);
       if (p.maniglia !== 'nessuna' && d.querySelector('#maniglia')) scelte.push('Maniglia');
-      d.querySelector('small').textContent = scelte.join(' + ') || `${d.querySelector('input').value} mm`;
+      if (d.id === 'gruppo-divisorie') d.querySelector('small').textContent = p.divisorie > 0 ? `${p.divisorie}, ${p.divisorieTipo === 'stampa' ? 'stampate in 3D' : 'al laser'}` : 'Nessuna';
+      else d.querySelector('small').textContent = scelte.join(' + ') || `${d.querySelector('input').value} mm`;
     }
     let s = null, problema = Object.keys(errori).length ? 'Correggi i valori segnalati per generare i fogli.' : '';
     fogli = [];
@@ -90,7 +126,8 @@
         angolari = s.angolari;
       } catch (e) { problema = e.message; }
     }
-    const pronto = !!parametri;
+    const pronto = !!parametri, larghezze = pronto && p.divisorie > 0 ? S.larghezzeScomparti(p) : [];
+    $('scomparti-nota').textContent = !larghezze.length ? '' : p.distanze === 'uguali' ? `Ogni scomparto è largo ${mm(larghezze[0])} mm.` : `Scomparto ${larghezze.length}, fino a Destra: ${mm(larghezze.at(-1))} mm. È quello che resta.`;
     $('tutto').disabled = $('stl').disabled = $('csv').disabled = !pronto || aspetta;
     $('stl').hidden = !angolari;
     $('provino').disabled = !provinoPronto(errori);
@@ -103,7 +140,8 @@
       return;
     }
     salva(p);
-    const pezzi = s.pannelli.reduce((n, q) => n + q.pezzi.length, 0), divisa = pezzi > s.pannelli.length;
+    const pareti = s.pannelli.reduce((n, q) => n + q.pezzi.length, 0), divisa = pareti > s.pannelli.length, { divisorie } = s;
+    const pezzi = pareti + (divisorie && !divisorie.stampa ? divisorie.xs.length * divisorie.pezzi.length : 0);
     $('totali').textContent = `${quanti(pezzi, 'pezzo', 'pezzi')} su ${quanti(fogli.length, 'foglio', 'fogli')}`;
     $('ingombro').textContent = `Esterno ${mm(s.L + 2 * s.sporgenza)} × ${mm(s.W + 2 * s.sporgenzaY)} × ${mm(s.H)} mm${s.sporgenza ? ', sporgenze comprese' : ''}. Interno ${mm(s.L - 2 * p.spessore)} × ${mm(s.W - 2 * p.spessore)} × ${mm(s.H - s.piede - p.spessore)} mm.`;
     mostra('avviso', s.avvisi.join(' '));
@@ -117,6 +155,14 @@
       : `Unisci prima i pezzi divisi, in piano. ${angolari?.piastrina ? 'Incolla solo dove non ci sono le piastrine.' : 'Incollali e aspetta che la colla sia asciutta.'}`);
     if (angolari?.piastrina) passi.push('Avvita le piastrine in piano, prima di montare la scatola. I dadi vanno nelle tasche esagonali, le viti entrano da fuori.');
     else if (p.piastrine && !s.pannelli.some((q) => q.id !== 'fondo' && q.pezzi.length > 1)) note.push('Nessuna parete è divisa, quindi non servono piastrine.');
+    // Prima della maniglia: le viti delle guide entrano da fuori, e l'arco potrebbe coprirle.
+    if (divisorie) {
+      const { versoSinistra: girate } = angolari.guida, tutte = divisorie.xs.length;
+      const canale = !girate.length ? 'a destra delle viti' : girate.length === tutte ? 'a sinistra delle viti' : `a destra delle viti, ma a sinistra per ${girate.length > 1 ? 'le divisorie' : 'la divisoria'} ${girate.join(', ')} (la 1 è la più vicina a Sinistra)`;
+      passi.push(`Avvita le guide dentro Fronte e Retro, prima di montare la scatola. Guardando la scatola da davanti, il canale va ${canale}. Se è dall'altra parte, gira la guida sottosopra.`);
+      if (divisorie.pezzi.length > 1) passi.push(`Ogni divisoria è in ${divisorie.pezzi.length} pezzi: uniscili e incollali in piano.`);
+      note.push(`${divisorie.stampa ? 'Le divisorie e le guide sono' : 'Le guide sono'} nel file STL: nel programma di stampa separa il file in oggetti. Le guide si stampano sdraiate con il canale in alto, senza supporti.`);
+    }
     if (angolari?.maniglia) {
       passi.push(`Avvita la maniglia su ${angolari.maniglia.dove}, prima di montare la scatola. Qui le viti entrano da dentro e i dadi vanno ${angolari.maniglia.gola ? 'nelle fessure sopra la' : 'nelle tasche della'} maniglia.`);
       if (p.angolari === 'nessuno') note.push('Tirando la maniglia la parete può staccarsi. Incolla gli spigoli o aggiungi gli angolari.');
@@ -129,6 +175,7 @@
     else if (p.rialzo > 0) passi.push('Infila il fondo nelle fessure mentre chiudi le quattro pareti. Dopo non si può aggiungere.');
     if (p.spigoli === 'denti' && p.giunzione === 'rondine' && p.angolari === 'nessuno') note.push('Gli spigoli a denti senza colla tengono solo per attrito.');
     if (angolari?.basso || angolari?.alto) passi.push('Avvita gli angolari. I dadi vanno nelle tasche esagonali, le viti entrano da fuori.');
+    if (divisorie) passi.push('Infila le divisorie dall\'alto nelle guide. Non vanno incollate.');
     if (!passi.length && !note.length) note.push('Questa scatola non ha istruzioni particolari.');
     for (const [id, testi] of [['da-sapere', note], ['colla', passi]]) {
       $(id).hidden = !testi.length;
@@ -210,6 +257,7 @@
   // La croce ha bisogno di un fondo rialzato: propone un valore, e cambiando ancora ripristina lo zero.
   let proposto = null;
   modulo.addEventListener('change', (e) => {
+    if (e.target.name === 'distanze') { ricordate = []; metti([]); } // si riparte da distanze uguali
     if (e.target.name !== 'spigoli') return;
     const p = leggi();
     if (p.spigoli === 'croce' && p.rialzo === 0) $('rialzo').value = String(proposto = S.rialzoConsigliato(p)).replace('.', ',');

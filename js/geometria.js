@@ -14,6 +14,7 @@
     dente: 10, profondita: 10, kerf: 0.1, sporgenza: 10, rialzo: 0,
     areaX: 358, areaY: 268, margine: 5, distanza: 3, foglio: 'misura', numeri: true,
     riempimento: 'righe', passo: 0.1, angolari: 'nessuno', piastrine: false, maniglia: 'nessuna', manigliaAFilo: false, legno: 8,
+    divisorie: 0, divisorieTipo: 'laser', distanze: 'uguali', scomparti: Object.freeze([]),
   });
 
   // Accetta sia la virgola sia il punto decimale; al millesimo, come gli SVG.
@@ -40,10 +41,24 @@
   // Legno tra un foro e qualunque taglio: quello scelto, e meno solo se una giunzione è nel punto sbagliato.
   const LEGNO_MINIMO = 5;
   const conAngolari = (p, tipo) => p.angolari === 'entrambi' || p.angolari === tipo;
-  const conViti = (p) => p.piastrine || p.maniglia !== 'nessuna' || conAngolari(p, 'basso') || conAngolari(p, 'alto');
+  const conViti = (p) => p.divisorie > 0 || p.piastrine || p.maniglia !== 'nessuna' || conAngolari(p, 'basso') || conAngolari(p, 'alto');
 
   // Vero se accanto a questa faccia le altre pareti sporgono: a croce sempre, a fessure solo ai lati.
   S.latiSporgenti = (p, id) => p.spigoli === 'croce' || (p.spigoli === 'fessure' && (id === 'sinistra' || id === 'destra'));
+
+  // Divisorie in piedi da Fronte a Retro, sfilabili: scorrono in guide stampate. Piano della stampante 256 × 256 mm.
+  const DIVISORIE_MAX = 20, SCOMPARTO_MIN = 5, STAMPABILE = 250, GUIDA_MAX = 240;
+  const GIOCO = 0.5, SPONDA = 2.4, FONDO_GUIDA = 2, ALTA_GUIDA = 12; // del canale: spazio in più, pareti, base, altezza totale
+  // Misura di Fronte da spigolo a spigolo, e quanto resta agli scomparti tolte le divisorie.
+  const lungaDaSpigolo = (p) => p.lunghezza + (p.misure === 'interne' ? 2 * p.spessore : p.spigoli === 'denti' ? 0 : -2 * p.sporgenza);
+  S.spazioScomparti = (p) => lungaDaSpigolo(p) - (2 + p.divisorie) * p.spessore;
+  // Larghezze degli scomparti da Sinistra a Destra: l'ultimo è quello che resta.
+  S.larghezzeScomparti = (p) => {
+    const spazio = S.spazioScomparti(p);
+    if (p.distanze === 'uguali') return Array(p.divisorie + 1).fill(spazio / (p.divisorie + 1));
+    const scelti = p.scomparti.slice(0, p.divisorie);
+    return [...scelti, spazio - scelti.reduce((a, n) => a + n, 0)];
+  };
 
   S.valida = function (p) {
     const errori = {}, croce = p.spigoli === 'croce', sporge = croce || p.spigoli === 'fessure';
@@ -71,6 +86,20 @@
       const min = rialzoMinimo(t), max = interne ? 1000 : errori.altezza ? LATO_MAX : p.altezza - t - 10;
       controlla('rialzo', min, max);
       if (!croce && p.rialzo < min) errori.rialzo = `Metti 0 (fondo a filo) oppure almeno ${scrivi(min)} mm.`;
+    }
+
+    if (!Number.isInteger(p.divisorie) || p.divisorie < 0 || p.divisorie > DIVISORIE_MAX) errori.divisorie = `Inserisci un numero intero da 0 a ${DIVISORIE_MAX}.`;
+    else if (p.divisorie && p.distanze === 'scelte' && !['lunghezza', 'spessore', 'sporgenza'].some((c) => errori[c])) {
+      let resto = S.spazioScomparti(p);
+      if (resto < (p.divisorie + 1) * SCOMPARTO_MIN) errori.divisorie = 'Non c\'è posto per tutte. Mettine meno o allunga la scatola.';
+      else for (let i = 0; i < p.divisorie; i++) {
+        const v = p.scomparti[i], campo = `scomparto-${i + 1}`, max = alPiu(resto - (p.divisorie - i) * SCOMPARTO_MIN);
+        if (!Number.isFinite(v)) errori[campo] = 'Inserisci un numero.';
+        else if (v < SCOMPARTO_MIN) errori[campo] = `Il minimo è ${SCOMPARTO_MIN} mm.`;
+        else if (v > max) errori[campo] = max < SCOMPARTO_MIN ? 'Non c\'è più spazio. Riduci gli scomparti prima di questo.' : `Il massimo è ${scrivi(max)} mm.`;
+        if (errori[campo]) break;
+        resto -= v;
+      }
     }
 
     if (!['areaX', 'areaY', 'margine', 'dente', 'profondita', 'sporgenza'].some((c) => errori[c])) {
@@ -285,7 +314,7 @@
   });
 
   // Sceglie misure e posti degli angolari e fora i pezzi. Fronte e retro (e i due lati) hanno gli stessi fori.
-  function mettiAngolari({ L, W, H, piede, pannelli, avvisi }, p) {
+  function mettiAngolari({ L, W, H, piede, pannelli, avvisi, divisorie }, p) {
     const t = p.spessore, sede = Math.min(3, 10.3 - t - 2.5), F = sede + TASCA, base = piede + t;
     const bordo = p.legno + 2, cMin = Math.max(F + 6, bordo); // dal centro del foro: 1,7 mm di raggio, poi il legno
     const cima = Math.max(9, bordo); // sotto il bordo superiore il pezzo stampato resta almeno 2 mm più in basso
@@ -303,6 +332,8 @@
     if (angoli && H < serve - EPS)
       throw new Error(`La scatola è troppo bassa per gli angolari: aumenta l'altezza di almeno ${scrivi(Math.ceil((serve - H) * 10 - EPS) / 10)} mm${meno}${soli.length ? `, oppure mettili solo in ${soli.join(' o solo in ')}` : ' oppure togli gli angolari'}.`);
 
+    // A fessure il fondo rialzato è chiuso tra le quattro pareti: gli angolari in basso lo reggono senza viti.
+    const chiuso = p.spigoli === 'fessure' && p.rialzo > 0;
     const [fronte, retro, fianco, destra, fondo] = pannelli;
     const coppia = (E, c) => [t + c, E - t - c];
     const fori = (c, z, sulFondo) => [
@@ -333,12 +364,12 @@
     })];
     const metti = (tipo, c, z) => {
       const basso = tipo === 'basso', cz = basso ? c : 7;
-      esito[tipo] = { tipo, lato: lato(c), alto: basso ? lato(c) : 14, c, cz, F, sede, foro: FORO, dado: DADO };
+      esito[tipo] = { tipo, lato: lato(c), alto: basso ? lato(c) : 14, c, cz, F, sede, foro: FORO, dado: DADO, chiuso: basso && chiuso };
       for (const [x, sx] of [[t, 1], [L - t, -1]]) for (const [y, sy] of [[t, 1], [W - t, -1]]) esito.posti.push({ tipo, x, y, z, sx, sy });
-      daFare.push(...fori(c, z + cz, basso));
+      daFare.push(...fori(c, z + cz, basso && !chiuso));
     };
     if (vuoleBasso) {
-      const c = conLegno((legno) => cerca((x) => base + x, true, legno));
+      const c = conLegno((legno) => cerca((x) => base + x, !chiuso, legno));
       if (c === null) throw giunzione('basso');
       metti('basso', c, base);
     }
@@ -354,6 +385,7 @@
       if (!trovato) throw giunzione('alto');
       metti('alto', ...trovato);
     }
+    if (divisorie) mettiGuide();
     if (p.piastrine) mettiPiastrine();
     if (p.maniglia !== 'nessuna') mettiManiglia();
     for (const [q, u, v, solo] of daFare) for (const g of solo ? [solo] : q === fronte ? [fronte, retro] : q === fianco ? [fianco, destra] : [fondo]) {
@@ -362,6 +394,79 @@
     }
     if (ridotto) avvisi.push(`Alcuni fori hanno intorno meno di ${scrivi(p.legno)} mm di legno, perché vicino c'è un incastro. Ne restano almeno ${LEGNO_MINIMO}.`);
     return esito.posti.length ? esito : null;
+
+    // Una guida per capo di ogni divisoria: un canale aperto in alto, con accanto un'ala per le viti.
+    // Girata di 180° ha l'ala dall'altra parte, quindi basta un solo pezzo per tutti i posti.
+    function mettiGuide() {
+      const gola = t + GIOCO, mezzo = gola / 2 + SPONDA, z0 = base + 1, z1 = H - 2;
+      const tratti = Math.max(1, Math.ceil((z1 - z0) / GUIDA_MAX)), lunga = (z1 - z0) / tratti;
+      const inizio = t + Math.max(p.piastrine ? Math.max(F, 11 - t) : F, ...['basso', 'alto'].map((k) => esito[k]?.lato ?? 0)) + 1; // oltre gli angolari e le piastrine dei lati
+      // Da sinistra, l'ala va a sinistra se c'è posto: lascia più spazio alla divisoria dopo. "e" = dal canale alle viti.
+      const allinea = (xs, e, va) => {
+        const scelte = [];
+        let da = inizio;
+        for (const x of xs) {
+          const prove = [-1, 1].map((k) => ({ k, x, u: x + k * (mezzo + e), a: x - mezzo - (k < 0 ? e + 5.5 : 0), b: x + mezzo + (k > 0 ? e + 5.5 : 0) }));
+          const buona = prove.find((g) => g.a >= da - EPS && g.b <= L - inizio + EPS && va(g.u));
+          if (!buona) return { manca: scelte.length, prove, da };
+          scelte.push(buona);
+          da = buona.b + 1;
+        }
+        return { scelte };
+      };
+      const xs = divisorie.xs, stretta = allinea(xs, 5.5, () => true);
+      if (!stretta.scelte) {
+        if (p.distanze === 'uguali') {
+          let n = xs.length - 1;
+          while (n > 0 && !allinea(centriDivisorie({ ...p, divisorie: n }), 5.5, () => true).scelte) n--;
+          throw new Error(n ? `Le divisorie sono troppo vicine per le guide: a distanze uguali ${n === 1 ? 'ce ne sta una sola' : `ce ne stanno al massimo ${n}`}. Mettine meno o allunga la scatola.` : 'Per le guide delle divisorie la scatola è troppo corta. Aumenta la lunghezza o togli le divisorie.');
+        }
+        const { manca, prove, da } = stretta;
+        const [prima, seconda] = prove.map(({ a, b }) => {
+          const davanti = Math.max(0, da - a), dopo = Math.max(0, b - L + inizio);
+          return [davanti, dopo];
+        }).sort((a, b) => a[0] + a[1] - b[0] - b[1])[0];
+        const mm = (n) => `${scrivi(Math.ceil(n * 10 - EPS) / 10)} mm`, perche = `per le guide${angoli ? ' e gli angolari' : ''}`;
+        if (prima > EPS && seconda > EPS) throw new Error(`Gli scomparti ${manca + 1} e ${manca + 2} sono troppo stretti ${perche}: allarga il primo di almeno ${mm(prima)} e il secondo di ${mm(seconda)}, oppure metti meno divisorie.`);
+        throw new Error(`Lo scomparto ${prima > EPS ? manca + 1 : manca + 2} è troppo stretto ${perche}: allargalo di almeno ${mm(prima + seconda)}, oppure metti meno divisorie.`);
+      }
+      // Le viti: due per tratto, vicino alle estremità. Una sola se la parete è bassa.
+      const quote = [];
+      for (let s = 5.5; s <= 60 && lunga - 2 * s >= 9; s++) quote.push([s, lunga - s]);
+      if (lunga >= 11 && lunga < 60) quote.push([lunga / 2]);
+      let fin = 0;
+      const trovate = conLegno((legno) => {
+        for (let e = 5.5; e <= 25.5; e++) for (const viti of quote) {
+          const { scelte, manca } = allinea(xs, e, (u) => viti.every((s) => Array.from({ length: tratti }, (_, i) => z0 + i * lunga + s).every((z) => pezzoForabile(fronte.pezzi, u, z, legno))));
+          if (scelte) return { scelte, e, viti };
+          fin = Math.max(fin, manca);
+        }
+        return null;
+      });
+      if (!trovate) throw new Error(`Non c'è posto per le viti delle guide della divisoria ${fin + 1}: lì c'è una giunzione o la parete è troppo bassa. Sposta la divisoria di qualche centimetro${meno}, oppure alza la scatola.`);
+      const { scelte, e, viti } = trovate, ala = e + 5.5;
+      esito.guida = {
+        tipo: 'guida', lato: ala + 2 * SPONDA + gola, largo: lunga, alto: ALTA_GUIDA, F, sede, foro: FORO, dado: DADO, ala, sponda: SPONDA, fondo: FONDO_GUIDA,
+        fori: viti.map((s) => [5.5, s]), versoSinistra: scelte.flatMap((g, i) => (g.k > 0 ? [i + 1] : [])),
+      };
+      for (const { k, a, b, u } of scelte) for (let i = 0; i < tratti; i++) {
+        const sotto = z0 + i * lunga, x = k < 0 ? a : b;
+        daFare.push(...viti.map((s) => [fronte, u, sotto + s]));
+        piastre.push({ q: fronte, u0: a, u1: b, v0: sotto, v1: sotto + lunga });
+        for (const [y, dentro] of [[t, 1], [W - t, -1]]) { // l'asse verticale si gira quando serve, così il pezzo non va mai specchiato
+          const su = k * dentro;
+          esito.posti.push({ tipo: 'guida', x, y, z: su > 0 ? sotto : sotto + lunga, assi: [[-k, 0, 0], [0, 0, su], [0, dentro, 0]] });
+        }
+      }
+      if (divisorie.stampa) {
+        const { pezzi } = divisorie, agio = pezzi.length > 1 ? -0.1 : 0; // un po' d'aria tra i denti stampati
+        pezzi.forEach((z, i) => {
+          const l = S.limiti(z.contorno), contorno = S.allarga(z.contorno.map(([u, v]) => [u - l.x, v - l.y]), agio);
+          esito[`divisoria-${i + 1}`] = { tipo: 'divisoria', nome: pezzi.length > 1 ? `Divisoria ${i + 1}/${pezzi.length}` : 'Divisoria', contorno, lato: l.w, largo: l.h, alto: t, fori: [] };
+          for (const x of xs) esito.posti.push({ tipo: `divisoria-${i + 1}`, x: x - t / 2, y: divisorie.y + l.x, z: base + l.y, assi: [[0, 1, 0], [0, 0, 1], [1, 0, 0]] });
+        });
+      }
+    }
 
     // Piastrine piane sulla faccia interna, a cavallo delle giunzioni delle pareti: una vite per parte.
     // Non toccano fondo, angolari e piastrine della parete accanto.
@@ -430,7 +535,7 @@
           for (let s = 0; s <= massimo; s++) for (const v of [mezzo + s, mezzo - s]) if (libera(c, v, legno)) return [c, v];
         return null;
       });
-      if (!trovato) throw new Error(`Non c'è posto per la maniglia su ${solo.nome}: servono circa 12 cm di larghezza e ${scrivi(Math.ceil(2 * p.legno + FORO))} mm di parete libera in altezza. Scegli un'altra faccia, ingrandisci la scatola o riduci il legno intorno ai fori.`);
+      if (!trovato) throw new Error(`Non c'è posto per la maniglia su ${solo.nome}: servono circa 12 cm di larghezza e ${scrivi(Math.ceil(2 * p.legno + FORO))} mm di parete libera in altezza. ${divisorie && lunga ? 'La bloccano le divisorie o gli incastri: cambia il numero o la posizione delle divisorie, oppure scegli un\'altra faccia.' : 'Scegli un\'altra faccia, ingrandisci la scatola o riduci il legno intorno ai fori.'}`);
       const [c, v] = trovato, lato = 2 * (c + piede), giro = gola ? -1 : 1, u = E / 2 - (giro * lato) / 2, z = v - giro * quota; // la gola è girata di 180°
       esito.maniglia = { tipo: 'maniglia', lato, largo, quota, alto, c, F, sede, foro: FORO, dado: DADO, piede, gamba, gola, labbro, base: 12, fondo: Math.min(11 - t, alto - 1.2), dove: solo.nome, daCentro: fondoE / 2 };
       if (gola && p.sporgenza < alto - EPS) avvisi.push(`La maniglia esce ${scrivi(alto - p.sporgenza)} mm più dei lati: per la vite e il dado le servono almeno ${scrivi(alto)} mm di sporgenza.`);
@@ -443,6 +548,12 @@
     }
   }
 
+  // Centro di ogni divisoria lungo Fronte.
+  function centriDivisorie(p) {
+    let x = p.spessore / 2;
+    return S.larghezzeScomparti(p).slice(0, -1).map((n) => (x += n + p.spessore));
+  }
+
   // ---- Costruzione ----
 
   S.costruisci = function (p) {
@@ -451,7 +562,7 @@
     const fessure = p.spigoli === 'fessure';
     const b = p.rialzo, rialzato = b > 0, o = croce || fessure ? p.sporgenza : 0, oy = croce ? o : 0;
     // Le misure esterne comprendono le pareti che sporgono; L e W sono da spigolo a spigolo.
-    const L = p.lunghezza + (interne ? 2 * t : -2 * o);
+    const L = lungaDaSpigolo(p);
     const W = p.larghezza + (interne ? 2 * t : -2 * oy);
     const H = p.altezza + (interne ? b + t : 0);
     const X = p.areaX - 2 * p.margine, Y = p.areaY - 2 * p.margine;
@@ -564,11 +675,13 @@
       },
     ];
 
-    const quantiPezzi = elenco.reduce((n, q) => n + (q.gU.length + 1) * (q.gV.length + 1), 0);
+    const divisoria = p.divisorie > 0 ? sagomaDivisoria() : null;
+    const quantiPezzi = elenco.reduce((n, q) => n + (q.gU.length + 1) * (q.gV.length + 1), 0)
+      + (divisoria ? p.divisorie * (divisoria.gU.length + 1) * (divisoria.gV.length + 1) : 0);
     if (quantiPezzi > PEZZI_MAX) throw new Error(`Verrebbero troppi pezzi: ${quantiPezzi}, il massimo è ${PEZZI_MAX}. Riduci la scatola o aumenta l'area della macchina.`);
 
     const calcolati = new Map(); // fronte e retro sono uguali, e così i due lati: si calcolano una volta
-    const pannelli = elenco.map((q) => {
+    const costruisciPannello = (q) => {
       const { u: ru, v: rv } = q;
       const margine = (r) => Math.min(5, 0.15 * (r.b - r.a));
       // Tratti liberi dalle fasce di spigolo, dove possono stare i pettini.
@@ -628,7 +741,8 @@
           ...q.gV.map((c) => linea(c, kV, ru.a + lato, ru.b - lato, (x, y) => [y, x])).map(sagoma),
         ],
       };
-    });
+    };
+    const pannelli = elenco.map(costruisciPannello);
 
     const avvisi = [], dritte = pannelli.filter((q) => q.dritta).map((q) => q.nome);
     if (dritte.length) avvisi.push(`Dove si divide ${dritte.join(', ')} non c'è spazio per i denti. Lì la giunzione è dritta e va incollata. Per avere i denti cambia l'altezza o la distanza del fondo.`);
@@ -636,10 +750,31 @@
       avvisi.push('Alcune giunzioni di pannelli vicini sono a meno di 30 mm tra loro. In quel punto la scatola è più debole.');
     if (croce && (lunghe ? gW.gB : gL.gB).length)
       avvisi.push('Il fondo è diviso e la giunzione tra le due pareti lunghe non ha appoggio. Incollala o metti un listello sotto.');
-    const s = { L, W, H, sporgenza: o, sporgenzaY: oy, piede: b, lunghe, pannelli, avvisi, angolari: null };
+    const divisorie = divisoria && { stampa: p.divisorieTipo === 'stampa', xs: centriDivisorie(p), y: t + FONDO_GUIDA + GIOCO, ...costruisciPannello(divisoria) };
+    const s = { L, W, H, sporgenza: o, sporgenzaY: oy, piede: b, lunghe, pannelli, avvisi, angolari: null, divisorie };
     if (conViti(p)) s.angolari = mettiAngolari(s, p);
     if (s.angolari?.basso && !rialzato)
       avvisi.push(`Con il fondo a filo la scatola poggia sulle teste delle viti. Alza il fondo di almeno ${scrivi(rialzoMinimo(t))} mm.`);
     return s;
+
+    // Una lastra da Fronte a Retro, alta fino al bordo. Si divide se non entra nel laser, o nel piano della stampante.
+    function sagomaDivisoria() {
+      const E = W - 2 * (t + FONDO_GUIDA + GIOCO), alta = H - b - t, stampa = p.divisorieTipo === 'stampa', q = stampa ? { ...p, kerf: 0 } : p;
+      if (W - 2 * t < 40 - EPS) throw new Error(`Per le divisorie servono almeno 40 mm tra Fronte e Retro. Aumenta la larghezza di ${scrivi(Math.ceil((40 - W + 2 * t) * 10 - EPS) / 10)} mm.`);
+      const taglia = (r, M) => {
+        const minimo = minimoPezzi(r.b, M, q);
+        for (let n = minimo; n < minimo + 5; n++) {
+          const g = Array.from({ length: n - 1 }, (_, i) => (r.b * (i + 1)) / n);
+          if (entra(g, { ...r, M }, q)) return g;
+        }
+        return null;
+      };
+      const [u, v] = [asse(0, E, 0), asse(0, alta, 0)], [x, y] = stampa ? [STAMPABILE, STAMPABILE] : [X, Y];
+      const prove = [[x, y, false], [y, x, true]].map(([MU, MV, ruotato]) => ({ gU: taglia(u, MU), gV: taglia(v, MV), ruotato })).filter((k) => k.gU && k.gV);
+      if (!prove.length) throw new Error('Con questi valori non riesco a dividere le divisorie in pezzi. Riduci la larghezza o la profondità dei denti.');
+      const pezzi = (k) => (k.gU.length + 1) * (k.gV.length + 1), [a, c] = prove, { gU, gV, ruotato } = c && pezzi(c) < pezzi(a) ? c : a;
+      const intero = (r) => ({ a: 0, b: r.b, n: 1, passo: r.b });
+      return { id: 'divisoria', nome: 'Divisoria', specchio: false, u, v: { ...v, sotto: 0, sopra: 0 }, dU: intero(u), dV: intero(v), croci: [], croceV: [], gU, gV, o: { ruotato }, piena: () => true };
+    }
   };
 })();

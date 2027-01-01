@@ -3,6 +3,7 @@
   'use strict';
   const S = globalThis.Scatola;
   const EPS = 1e-6;
+  const PROVE_FINO_A = 100; // pezzi: oltre, provare ogni orientamento farebbe aspettare
   // Falcon Design Space crea un livello per colore: nomi e decorazioni restano separati.
   const TAGLIO = '#ff0000', INCISIONE = '#0000ff', DECORAZIONE = '#008000';
 
@@ -51,7 +52,11 @@
   S.disponi = function (scatola, p, fuori = () => false) {
     const X = p.areaX - 2 * p.margine, Y = p.areaY - 2 * p.margine;
     // Vista dalla faccia rivolta al laser (di norma l'interna), con y verso il basso come negli SVG.
-    const gruppi = scatola.pannelli.map((q) => {
+    const { divisorie } = scatola;
+    const gruppi = scatola.pannelli.map(posaPannello);
+    // Le divisorie sono uguali: si girano tutte insieme, come un pannello solo.
+    if (divisorie && !divisorie.stampa) gruppi.push(posaPannello(divisorie).map((zs) => divisorie.xs.flatMap((_, i) => zs.map((z) => ({ ...z, id: `${z.id}-${i + 1}` })))));
+    function posaPannello(q) {
       const esterna = fuori(q.id), specchio = q.specchio !== esterna;
       const prepara = (ruotato) => q.pezzi.map((z) => {
         const vista = (poly, dist) => {
@@ -65,12 +70,12 @@
       });
       const ci = (zs) => zs.every((z) => z.w <= X + EPS && z.h <= Y + EPS);
       return [prepara(q.ruotato), prepara(!q.ruotato)].filter(ci);
-    });
+    }
 
     // Prova gli orientamenti possibili, un pannello intero alla volta, e tiene quello con meno fogli.
     const totale = gruppi.reduce((n, g) => n + (g[0] ? g[0].length : 0), 0);
     let migliore = null;
-    for (let m = 0; m < (totale > 40 ? 1 : 1 << gruppi.length); m++) {
+    for (let m = 0; m < (totale > PROVE_FINO_A ? 1 : 1 << gruppi.length); m++) {
       if (gruppi.some((g, i) => !g[(m >> i) & 1])) continue;
       const fogli = impacca(gruppi.flatMap((g, i) => g[(m >> i) & 1]), X, Y, p.distanza);
       if (!migliore || fogli.length < migliore.length) migliore = fogli;
@@ -101,7 +106,7 @@
     2: ['0,1 1,0 3,0 4,1 4,2 0,6 4,6'], 3: ['0,0 4,0 2,2.5 4,4 4,5 3,6 1,6 0,5'], 4: ['3,6 3,0 0,4 4,4'],
     5: ['4,0 0,0 0,2.5 3,2.5 4,3.5 4,5 3,6 0,6'], 6: ['3,0 1,1 0,3 0,5 1,6 3,6 4,5 4,4 3,3 0,3'], 7: ['0,0 4,0 1,6'],
     8: ['1,3 0,2 0,1 1,0 3,0 4,1 4,2 3,3 1,3 0,4 0,5 1,6 3,6 4,5 4,4 3,3'], 9: ['4,3 1,3 0,2 0,1 1,0 3,0 4,1 4,3 3,5 1,6'],
-    '/': ['0,6 4,0'],
+    V: ['0,0 2,6 4,0'], '/': ['0,6 4,0'],
   };
 
   const num = (n) => String(Math.round(n * 1000) / 1000 || 0);

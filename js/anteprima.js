@@ -5,7 +5,7 @@
   'use strict';
   const S = globalThis.Scatola;
   const LEGNO = '#ecd6b0', BRUCIATO = '#4a3428', GIUNZIONE = '#d6246e';
-  const SCURO = [0.29, 0.204, 0.157], ARANCIO = [0.91, 0.459, 0.102], ACCIAIO = [0.62, 0.65, 0.68]; // spessore, angolari, viti
+  const SCURO = [0.29, 0.204, 0.157], ARANCIO = [0.91, 0.459, 0.102], ACCIAIO = [0.62, 0.65, 0.68], CHIARO = [0.84, 0.74, 0.58]; // spessore, angolari, viti, divisorie
   const INIZIO = { giro: 0.52, alto: 0.6, zoom: 1 };
   const ZOOM = [0.5, 5];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -89,6 +89,10 @@
     }
     return { plastica, viti };
   };
+
+  // Le divisorie di legno in coordinate della scatola.
+  S.triangoliDivisorie = (s, t) => (!s.divisorie || s.divisorie.stampa ? [] : s.divisorie.xs.flatMap((c) => s.divisorie.pezzi.flatMap((z) =>
+    S.prisma(z.contorno, t).map((tri) => tri.map(([u, v, k]) => [c - t / 2 + k, s.divisorie.y + u, s.piede + t + v])))));
 
   // ---- Disegno (WebGL 2) ----
 
@@ -195,7 +199,7 @@
     });
     bordi = solido(lati);
     const { plastica, viti } = S.triangoliAngolari(scatola.angolari, spessore);
-    corpi = [[plastica, ARANCIO], [viti, ACCIAIO]].filter(([l]) => l.length).map(([l, tinta]) => ({ ...solido(sfaccettato(l)), tinta }));
+    corpi = [[plastica, ARANCIO], [viti, ACCIAIO], [S.triangoliDivisorie(scatola, spessore), CHIARO]].filter(([l]) => l.length).map(([l, tinta]) => ({ ...solido(sfaccettato(l)), tinta }));
   }
 
   function inquadra() {

@@ -1,4 +1,4 @@
-// Angolari, piastrine e maniglia da stampare in 3D: mesh chiusa di un pezzo ed esportazione in STL. Misure in mm.
+// Angolari, piastrine, maniglia, guide e divisorie da stampare in 3D: mesh chiusa di un pezzo ed esportazione in STL. Misure in mm.
 //
 // Le facce perpendicolari all'asse k si descrivono in 2D sugli assi (u, v) = (k+1, k+2) modulo 3:
 // un contorno antiorario ha così la normale verso +k.
@@ -39,13 +39,44 @@
     return tri;
   }
 
+  // Un poligono antiorario qualsiasi: si stacca ogni volta un vertice che non ha altri vertici nel suo triangolo.
+  const giro = ([a, b], [c, d], [e, f]) => (c - a) * (f - b) - (d - b) * (e - a);
+  function triangola(poly) {
+    const q = [...poly], tri = [];
+    while (q.length > 3) {
+      const i = q.findIndex((p, k) => {
+        const a = q[(k + q.length - 1) % q.length], b = q[(k + 1) % q.length];
+        return giro(a, p, b) > 1e-6 && !q.some((c) => c !== a && c !== p && c !== b && giro(a, p, c) > -1e-9 && giro(p, b, c) > -1e-9 && giro(b, a, c) > -1e-9);
+      });
+      if (i < 0) throw new Error('Contorno non valido.');
+      tri.push([q[(i + q.length - 1) % q.length], q[i], q[(i + 1) % q.length]]);
+      q.splice(i, 1);
+    }
+    return [...tri, q];
+  }
+
+  // Una lastra: il contorno (antiorario, senza fori) alto "alto". Si calcola una volta per contorno.
+  const prismi = new WeakMap();
+  S.prisma = function (contorno, alto) {
+    if (prismi.get(contorno)?.alto !== alto) {
+      const su = (z) => ([x, y]) => [x, y, z], mesh = triangola(contorno).flatMap((t) => [t.map(su(alto)), t.map(su(0)).reverse()]);
+      contorno.forEach((a, i) => {
+        const b = contorno[(i + 1) % contorno.length];
+        mesh.push([su(0)(a), su(0)(b), su(alto)(b)], [su(0)(a), su(alto)(b), su(alto)(a)]);
+      });
+      prismi.set(contorno, { alto, mesh });
+    }
+    return prismi.get(contorno).mesh;
+  };
+
   // Dove passano le viti: l'asse, e il punto in cui entrano nella faccia che tocca il legno.
-  S.vitiAngolare = ({ tipo, c, cz, lato, largo, quota = largo / 2 }) => (largo
+  S.vitiAngolare = ({ tipo, chiuso, c, cz, lato, largo, quota = largo / 2, fori }) => (fori ? fori.map(([x, y]) => ({ asse: 2, punto: [x, y, 0] })) : largo
     ? [-c, c].map((k) => ({ asse: 2, punto: [lato / 2 + k, quota, 0] }))
-    : [{ asse: 0, punto: [0, c, cz] }, { asse: 1, punto: [c, 0, cz] }, ...(tipo === 'basso' ? [{ asse: 2, punto: [c, c, 0] }] : [])]);
+    : [{ asse: 0, punto: [0, c, cz] }, { asse: 1, punto: [c, 0, cz] }, ...(tipo === 'basso' && !chiuso ? [{ asse: 2, punto: [c, c, 0] }] : [])]);
 
   // Triangoli [[x,y,z] x 3] in coordinate locali, antiorari visti da fuori.
   S.meshAngolare = function (m) {
+    if (m.tipo === 'divisoria') return S.prisma(m.contorno, m.alto);
     const { lato, alto, F, sede } = m, basso = m.tipo === 'basso', mesh = [];
     const fine = [lato, lato, alto], interno = [F, F, basso ? F : 0], centro = [m.c, m.c, m.cz];
     const punto = (k, [a, b], quota) => {
@@ -72,6 +103,21 @@
       parete(k, tasca, sede, F);
       faccia(k, F, 1, corona(interna, tasca));
     };
+
+    if (m.tipo === 'guida') { // un profilo lungo y: ala con le viti e canale. Si divide a metà tra una vite e l'altra
+      const { largo, ala: a, sponda, fondo, fori } = m, b = a + sponda, c = lato - sponda;
+      const profilo = [[0, 0], [a, 0], [lato, 0], [lato, alto], [c, alto], [c, fondo], [b, fondo], [b, alto], [a, alto], [a, F], [0, F]];
+      fori.forEach(([x, y], i) => {
+        const da = i ? (fori[i - 1][1] + y) / 2 : 0, fin = i < fori.length - 1 ? (y + fori[i + 1][1]) / 2 : largo, base = rettangolo(0, da, a, fin);
+        ala(2, [x, y], base, base);
+        profilo.forEach((p, k) => {
+          const q = profilo[(k + 1) % profilo.length], [A, B, C, D] = [[p, da], [q, da], [q, fin], [p, fin]].map(([[u, w], v]) => [u, v, w]);
+          if (k && k !== 9) mesh.push([A, C, B], [A, D, C]); // le due facce dell'ala ci sono già, con i fori
+        });
+      });
+      for (const t of triangola(profilo)) { mesh.push(t.map(([u, w]) => [u, 0, w]), t.map(([u, w]) => [u, largo, w]).reverse()); }
+      return mesh;
+    }
 
     if (m.tipo === 'piastrina') { // due metà affiancate, una per vite
       const { largo } = m;
@@ -156,7 +202,10 @@
     for (const k of [0, 1, 2]) {
       const u = (k + 1) % 3, v = (k + 2) % 3;
       const profilo = ventaglio([[F, F], [F, lato], [0, lato], [0, 0], [lato, 0], [lato, F]]);
-      if (k < 2 || basso) {
+      if (k === 2 && m.chiuso) { // l'ala sul fondo è piena, senza vite
+        faccia(k, 0, -1, ventaglio(rettangolo(0, 0, lato, lato)));
+        faccia(k, F, 1, ventaglio(rettangolo(F, F, lato, lato)));
+      } else if (k < 2 || basso) {
         ala(k, [centro[u], centro[v]], rettangolo(0, 0, fine[u], fine[v]), rettangolo(interno[u], interno[v], fine[u], fine[v]));
       } else faccia(k, 0, -1, profilo);
       // Bordo opposto: a L, oppure l'estremità di un'ala se il pezzo non ha il fondo.

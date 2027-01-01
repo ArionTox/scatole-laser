@@ -8,15 +8,19 @@
   S.distinta = function (scatola, fogli, p) {
     const grezzo = Math.max(10, 2 * p.margine);
     const foglioDi = new Map(fogli.flatMap((f, i) => f.pezzi.map((z) => [z.id, i + 1])));
-    const righe = scatola.pannelli.flatMap((q) => q.pezzi.map((z) => {
+    const { divisorie } = scatola, legno = scatola.pannelli.flatMap((q) => q.pezzi);
+    if (divisorie && !divisorie.stampa) divisorie.xs.forEach((_, i) => legno.push(...divisorie.pezzi.map((z) => ({ ...z, id: `${z.id}-${i + 1}` }))));
+    const righe = legno.map((z) => {
       const { w, h } = S.limiti(z.contorno), [larghezza, lunghezza] = [w, h].map((n) => Math.round(n + grezzo)).sort((a, b) => a - b);
       return { nome: z.nome, quantita: 1, lunghezza, larghezza, spessore: p.spessore, dove: `Foglio ${foglioDi.get(z.id)}` };
-    }));
+    });
     const a = scatola.angolari;
     if (!a) return righe;
-    for (const [tipo, nome] of [['basso', 'Angolare in basso'], ['alto', 'Angolare in alto'], ['piastrina', 'Piastrina'], ['maniglia', 'Maniglia']]) if (a[tipo]) {
-      const { lato, largo = lato } = a[tipo];
-      righe.push({ nome, quantita: a.posti.filter((q) => q.tipo === tipo).length, lunghezza: Math.round(lato), larghezza: Math.round(largo), spessore: Math.round(a[tipo].alto), dove: 'Stampa 3D' });
+    const stampati = [['basso', 'Angolare in basso'], ['alto', 'Angolare in alto'], ['piastrina', 'Piastrina'], ['maniglia', 'Maniglia'], ['guida', 'Guida per divisorie']];
+    for (const [tipo, m] of Object.entries(a)) if (m?.tipo === 'divisoria') stampati.push([tipo, m.nome]);
+    for (const [tipo, nome] of stampati) if (a[tipo]) {
+      const [largo, lato] = [a[tipo].lato, a[tipo].largo ?? a[tipo].lato].sort((x, y) => x - y);
+      righe.push({ nome, quantita: a.posti.filter((q) => q.tipo === tipo).length, lunghezza: Math.round(lato), larghezza: Math.round(largo), spessore: a[tipo].tipo === 'divisoria' ? a[tipo].alto : Math.round(a[tipo].alto), dove: 'Stampa 3D' });
     }
     const viti = S.quanteViti(a);
     for (const nome of ['Vite M3×12 a testa svasata', 'Dado M3']) righe.push({ nome, quantita: viti, dove: 'Ferramenta' });
